@@ -5,16 +5,18 @@ import { ConnectDialog } from "@/components/connect-dialog";
 import { Header } from "@/components/header";
 import { SummaryStrip, Tabs } from "@/components/summary";
 import { STORE } from "@/lib/config";
-import { useDemoState, useNow, useRole } from "@/lib/hooks";
+import { useBooks, useDemoState, useNow, useRole } from "@/lib/hooks";
 import { I18nProvider, useI18n } from "@/lib/i18n";
 import { summarize, todaysOrders } from "@/lib/store";
 import { sync } from "@/lib/sync";
 import { ToastProvider, useToast } from "@/lib/toast";
 import { GodownQueue } from "@/screens/godown";
+import { Dashboard } from "@/screens/dashboard";
 import { GateLog } from "@/screens/log";
 import { OfficeOrders } from "@/screens/office";
+import { PartiesScreen } from "@/screens/parties";
 
-type View = "orders" | "log";
+type View = "dash" | "orders" | "log" | "parties";
 
 function Shell() {
   const [role, setRole] = useRole();
@@ -22,7 +24,9 @@ function Shell() {
   const toast = useToast();
   const state = useDemoState();
   const now = useNow(15_000);
-  const [view, setView] = useState<View>("orders");
+  const [view, setView] = useState<View>("dash");
+  const [openParty, setOpenParty] = useState<string | null>(null);
+  const books = useBooks();
   const [connect, setConnect] = useState(false);
   const [reset, setReset] = useState(false);
 
@@ -30,9 +34,9 @@ function Shell() {
   const summary = summarize(orders);
   const isOffice = role === "office";
 
-  // The Dispatch Log is office-only: switching to Godown always returns to the queue.
+  // Office-only tabs: switching to Godown shows its queue, and coming back opens the Dashboard.
   useEffect(() => {
-    if (role === "godown") setView("orders");
+    if (role === "godown") setView("dash");
   }, [role]);
 
   useEffect(() => {
@@ -46,17 +50,33 @@ function Shell() {
         <div className="flex flex-col gap-4 md:gap-5">
           {isOffice ? (
             <>
-              <SummaryStrip summary={summary} />
+              {(view === "orders" || view === "log") && <SummaryStrip summary={summary} />}
               <Tabs
                 value={view}
                 onChange={setView}
                 items={[
+                  { id: "dash", label: t("tab.dash") },
                   { id: "orders", label: t("tab.orders"), count: orders.filter((o) => o.status !== "dispatched" && o.status !== "cancelled").length },
                   // Same rows the log shows: loads that actually left the gate.
                   { id: "log", label: t("tab.log"), count: orders.filter((o) => o.status === "dispatched").length },
+                  { id: "parties", label: t("tab.parties"), count: books.partiesWithDues },
                 ]}
               />
-              <div className="pt-1">{view === "log" ? <GateLog orders={orders} /> : <OfficeOrders orders={orders} />}</div>
+              <div className="pt-1">
+                {view === "dash" && (
+                  <Dashboard
+                    now={now}
+                    onViewParties={() => setView("parties")}
+                    onOpenParty={(key) => {
+                      setView("parties");
+                      setOpenParty(key);
+                    }}
+                  />
+                )}
+                {view === "orders" && <OfficeOrders orders={orders} />}
+                {view === "log" && <GateLog orders={orders} />}
+                {view === "parties" && <PartiesScreen now={now} open={openParty} onOpen={setOpenParty} />}
+              </div>
             </>
           ) : (
             // Godown workers always land on the live queue: no tabs, no log.
@@ -86,7 +106,8 @@ function Shell() {
         no={t("reset.no")}
         onYes={() => {
           sync.dispatch({ type: "reset", at: Date.now() });
-          setView("orders");
+          setView("dash");
+          setOpenParty(null);
           toast(t("toast.reset"));
         }}
       />

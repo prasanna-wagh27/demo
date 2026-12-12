@@ -4,7 +4,11 @@ import { OfficeOrderCard } from "@/components/order-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, inputClass, Select } from "@/components/ui/field";
+import { type ModeChoice, ModeChips } from "@/components/pay";
+import { useBooks } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
+import { defaultRate, fmtMoney, itemTotal, moneyInput, parseMoney } from "@/lib/money";
+import { partyKey } from "@/lib/party";
 import {
   MATERIAL_KEYS,
   MAX_ITEMS,
@@ -12,6 +16,7 @@ import {
   normalizeVehicle,
   type Order,
   parseQty,
+  type PayMode,
   type Unit,
   unitOf,
   unitsOf,
@@ -25,19 +30,32 @@ interface Row {
   material: MaterialKey;
   qty: string;
   unit: Unit;
+  /** Rupees per unit, as typed. Follows the price list until the office edits it. */
+  rate: string;
 }
+
+const priceOf = (material: MaterialKey, unit: Unit) => moneyInput(defaultRate(material, unit));
 
 const newRow = (material: MaterialKey = "cement_opc53", qty = "", unit: Unit = unitOf(material)): Row => ({
   key: uid(),
   material,
   qty,
   unit,
+  rate: priceOf(material, unit),
 });
 
-const EXAMPLES: { party: string; vehicle: string; items: [MaterialKey, string, Unit][] }[] = [
+const EXAMPLES: {
+  party: string;
+  vehicle: string;
+  items: [MaterialKey, string, Unit][];
+  mode: ModeChoice;
+  /** Rupees received now; blank means the full bill. */
+  received?: string;
+}[] = [
   {
     party: "Deshmukh Developers",
     vehicle: "MH-14-GH-8812",
+    mode: "upi",
     items: [
       ["cement_opc53", "50", "bag"],
       ["sand_river", "2", "brass"],
@@ -48,6 +66,7 @@ const EXAMPLES: { party: string; vehicle: string; items: [MaterialKey, string, U
     // No truck yet: the godown adds the number when it arrives at the gate.
     party: "Shinde & Sons",
     vehicle: "",
+    mode: "credit",
     items: [
       ["bricks_red", "2000", "piece"],
       ["cement_ppc", "30", "bag"],
@@ -56,6 +75,8 @@ const EXAMPLES: { party: string; vehicle: string; items: [MaterialKey, string, U
   {
     party: "Gaikwad Constructions",
     vehicle: "MH-13-DE-6074",
+    mode: "cash",
+    received: "50000",
     items: [
       ["metal_20", "3", "brass"],
       ["sand_crush", "1.5", "brass"],
@@ -63,7 +84,6 @@ const EXAMPLES: { party: string; vehicle: string; items: [MaterialKey, string, U
     ],
   },
 ];
-const KNOWN_PARTIES = ["Patil Builders", "Jadhav Constructions", "Kale Infra", "Deshmukh Developers", "Shinde & Sons"];
 
 /** One material line: [Material ▾] [Qty + unit] [×] on a single compact row (wraps to 2 rows on narrow phones). */
 function ItemRow({
@@ -83,8 +103,10 @@ function ItemRow({
 }) {
   const { t, material, unit } = useI18n();
   const qtyNum = parseQty(row.qty);
+  const rate = parseMoney(row.rate);
   const units = unitsOf(row.material);
   const invalid = showErrors && qtyNum === null;
+  const rateBad = showErrors && rate === null;
   const n = index + 1;
   return (
     <div data-testid="item-row" className="flex min-w-0 flex-col gap-1">
@@ -96,7 +118,7 @@ function ItemRow({
             className="h-11 pr-8 pl-3 text-[15px] font-semibold"
             onChange={(e) => {
               const m = e.target.value as MaterialKey;
-              onChange({ material: m, unit: unitOf(m) });
+              onChange({ material: m, unit: unitOf(m), rate: priceOf(m, unitOf(m)) });
             }}
           >
             {MATERIAL_KEYS.map((m) => (
@@ -122,7 +144,7 @@ function ItemRow({
             <select
               aria-label={t("form.unit")}
               value={row.unit}
-              onChange={(e) => onChange({ unit: e.target.value as Unit })}
+              onChange={(e) => onChange({ unit: e.target.value as Unit, rate: priceOf(row.material, e.target.value as Unit) })}
               className="absolute top-1/2 right-1 h-8 -translate-y-1/2 rounded-md bg-muted px-1 text-[12.5px] font-bold text-body outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               {units.map((u) => (
@@ -152,29 +174,71 @@ function ItemRow({
           {t("err.qty")}
         </p>
       )}
+      <div className="flex items-center gap-2 pr-11 pl-0.5 text-[13.5px] text-muted-foreground">
+        <span>{t("form.rate")}</span>
+        <span className="relative">
+          <span aria-hidden className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 font-bold">₹</span>
+          <input
+            aria-label={`${t("form.rate")} ${n}`}
+            value={row.rate}
+            onChange={(e) => onChange({ rate: e.target.value })}
+            aria-invalid={rateBad}
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={10}
+            className="tnum h-9 w-24 rounded-lg border border-input bg-card pr-2 pl-6 text-[14px] font-bold text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-destructive"
+          />
+        </span>
+        <span>{t("form.rateUnit", { unit: unit(row.unit, 1) })}</span>
+        <span className="tnum ml-auto text-[15px] font-bold text-foreground" data-testid="line-total">
+          {qtyNum !== null && rate !== null ? fmtMoney(itemTotal({ qty: qtyNum, rate })) : "–"}
+        </span>
+      </div>
+      {rateBad && (
+        <p role="alert" className="text-sm font-medium text-danger-strong">
+          {t("err.rate")}
+        </p>
+      )}
     </div>
   );
 }
 
-function OrderForm({ orders }: { orders: Order[] }) {
+function OrderForm() {
   const { t } = useI18n();
   const toast = useToast();
+  const books = useBooks();
   const [party, setParty] = useState("");
   const [vehicle, setVehicle] = useState("");
   const [rows, setRows] = useState<Row[]>(() => [newRow()]);
+  const [mode, setMode] = useState<ModeChoice>("credit");
+  const [received, setReceived] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const partyRef = useRef<HTMLInputElement>(null);
   const exampleIdx = useRef(0);
 
-  const parties = useMemo(
-    () => [...new Set([...orders.map((o) => o.party), ...KNOWN_PARTIES])].slice(0, 12),
-    [orders],
-  );
+  const parties = useMemo(() => books.parties.map((b) => b.party.name).slice(0, 40), [books]);
   // Vehicle is optional: blank is fine, but if something is typed it must be a real plate.
   const normVehicle = vehicle.trim() ? normalizeVehicle(vehicle) : "";
+
+  // Lines whose quantity and rate are both valid add up to the bill; the form shows it live.
+  const lines = rows.map((r) => ({ material: r.material, unit: r.unit, qty: parseQty(r.qty), rate: parseMoney(r.rate) }));
+  const total = lines.reduce((n, l) => n + (l.qty !== null && l.rate !== null ? itemTotal({ qty: l.qty, rate: l.rate }) : 0), 0);
+  const billOk = lines.every((l) => l.qty !== null && l.rate !== null);
+
+  // "Received now" follows the bill until the office types a different amount.
+  const receivedText = received ?? (total > 0 ? moneyInput(total) : "");
+  const receivedPaise = parseMoney(receivedText);
+  const takesMoney = mode !== "credit";
+  const receivedBad = takesMoney && billOk && (receivedPaise === null || receivedPaise > total);
+  const known = books.byParty.get(partyKey(party));
+  const owed = known && known.outstanding > 0 ? known.outstanding : 0;
+  const onCredit = total - (takesMoney ? Math.min(receivedPaise ?? 0, total) : 0);
+  const overLimit = !!known && known.party.limit > 0 && billOk && known.outstanding + onCredit > known.party.limit;
+
   const errors = {
     party: party.trim() ? undefined : t("err.party"),
     vehicle: normVehicle === null ? t("err.vehicle") : undefined,
+    received: receivedBad ? t("err.received", { max: fmtMoney(total) }) : undefined,
   };
   const show = (k: keyof typeof errors) => (tried ? errors[k] : undefined);
   const patchRow = (key: string, patch: Partial<Row>) =>
@@ -183,21 +247,24 @@ function OrderForm({ orders }: { orders: Order[] }) {
   function submit(e: FormEvent) {
     e.preventDefault();
     setTried(true);
-    const items = rows.map((r) => ({ material: r.material, qty: parseQty(r.qty), unit: r.unit }));
-    if (errors.party || errors.vehicle || normVehicle === null || items.some((i) => i.qty === null)) return;
+    if (errors.party || errors.vehicle || errors.received || normVehicle === null || !billOk) return;
     const before = sync.getState().seq;
+    const pay = takesMoney && receivedPaise !== null ? { mode: mode as PayMode, amount: receivedPaise } : undefined;
     sync.dispatch({
       type: "approve",
       id: uid(),
       at: Date.now(),
       party,
       vehicle: normVehicle,
-      items: items as { material: MaterialKey; qty: number; unit: Unit }[],
+      items: lines.map((l) => ({ material: l.material, unit: l.unit, qty: l.qty as number, rate: l.rate as number })),
+      pay,
     });
     toast(t("toast.sent", { no: before + 1 }));
     setParty("");
     setVehicle("");
     setRows([newRow(rows[0]?.material)]);
+    setMode("credit");
+    setReceived(null);
     setTried(false);
     partyRef.current?.focus();
   }
@@ -207,6 +274,8 @@ function OrderForm({ orders }: { orders: Order[] }) {
     setParty(ex.party);
     setVehicle(ex.vehicle);
     setRows(ex.items.map(([m, q, u]) => newRow(m, q, u)));
+    setMode(ex.mode);
+    setReceived(ex.received ?? null);
     setTried(false);
   }
 
@@ -246,6 +315,11 @@ function OrderForm({ orders }: { orders: Order[] }) {
             </>
           )}
         </Field>
+        {owed > 0 && (
+          <p data-testid="party-owes" className={cn("-mt-2 text-sm font-semibold", overLimit ? "text-danger-strong" : "text-muted-foreground")}>
+            {t("form.partyDue", { amt: fmtMoney(owed) })}
+          </p>
+        )}
         <Field label={t("form.vehicle")} error={show("vehicle")}>
           {(id, invalid) => (
             <input
@@ -288,6 +362,46 @@ function OrderForm({ orders }: { orders: Order[] }) {
           )}
         </div>
 
+        <div className="flex flex-col gap-3 rounded-xl bg-surface p-3.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[15px] font-semibold text-body">{t("form.total")}</p>
+            <p data-testid="order-total" className="tnum text-2xl font-extrabold tracking-[-0.02em]">
+              {billOk ? fmtMoney(total) : "–"}
+            </p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[15px] font-semibold text-body">{t("form.payment")}</p>
+            <ModeChips value={mode} onChange={setMode} withCredit label={t("form.payment")} />
+          </div>
+          {takesMoney ? (
+            <Field label={t("form.received")} error={show("received")}>
+              {(id, invalid) => (
+                <input
+                  id={id}
+                  data-testid="received"
+                  value={receivedText}
+                  onChange={(e) => setReceived(e.target.value)}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  maxLength={12}
+                  aria-invalid={invalid}
+                  className={cn(inputClass, "tnum font-bold")}
+                />
+              )}
+            </Field>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("form.creditNote")}</p>
+          )}
+          {takesMoney && billOk && !receivedBad && onCredit > 0 && (
+            <p className="text-sm font-semibold text-warning-strong">{t("o.dueLeft", { amt: fmtMoney(onCredit) })}</p>
+          )}
+          {overLimit && known && (
+            <p role="status" className="text-sm font-semibold text-danger-strong">
+              {t("form.partyOver", { amt: fmtMoney(known.party.limit) })}
+            </p>
+          )}
+        </div>
+
         <Button type="submit" variant="success" size="xl" className="w-full text-[17px]">
           <PaperPlaneTiltIcon weight="fill" className="size-5" />
           {t("form.approve")}
@@ -317,7 +431,7 @@ export function OfficeOrders({ orders }: { orders: Order[] }) {
   const shown = orders.filter(MATCH[filter]); // already newest slip first
   return (
     <div className="grid items-start gap-5 md:grid-cols-[minmax(320px,400px)_1fr] md:gap-6">
-      <OrderForm orders={orders} />
+      <OrderForm />
       <section aria-labelledby="live-title" className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h2 id="live-title" className="flex items-center gap-2 text-lg font-bold tracking-[-0.01em]">

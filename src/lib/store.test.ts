@@ -34,9 +34,9 @@ describe("multi-item orders", () => {
   it("sample #104 carries 3 line items on one slip: 50 Bags cement + 2 Brass sand + 500 Kg steel", () => {
     const o = initialState(NOW).orders.find((x) => x.no === 104)!;
     expect(o.items).toEqual([
-      { material: "cement_opc53", qty: 50, unit: "bag" },
-      { material: "sand_river", qty: 2, unit: "brass" },
-      { material: "steel_tmt12", qty: 500, unit: "kg" },
+      { material: "cement_opc53", qty: 50, unit: "bag", rate: 41_000 },
+      { material: "sand_river", qty: 2, unit: "brass", rate: 520_000 },
+      { material: "steel_tmt12", qty: 500, unit: "kg", rate: 6_600 },
     ]);
   });
   it("approves several items under ONE slip number, in the order given", () => {
@@ -90,8 +90,8 @@ describe("multi-item orders", () => {
       ],
     };
     const s = normalizeState(legacy)!;
-    expect(s.orders[0]!.items).toEqual([{ material: "steel_tmt12", qty: 1.5, unit: "ton" }]);
-    expect(s.orders[1]!.items).toEqual([{ material: "cement_opc53", qty: 50, unit: "bag" }]);
+    expect(s.orders[0]!.items).toEqual([{ material: "steel_tmt12", qty: 1.5, unit: "ton", rate: 6_600_000 }]);
+    expect(s.orders[1]!.items).toEqual([{ material: "cement_opc53", qty: 50, unit: "bag", rate: 41_000 }]);
     expect("material" in s.orders[0]!).toBe(false);
   });
   it("rejects garbage state", () => {
@@ -103,7 +103,7 @@ describe("multi-item orders", () => {
 describe("sample data", () => {
   it("starts with 3 orders: 1 waiting at the godown, 2 dispatched", () => {
     const s = initialState(NOW);
-    expect(s.orders.map((o) => [o.no, o.status])).toEqual([
+    expect(todaysOrders(s, NOW).map((o) => [o.no, o.status])).toEqual([
       [104, "pending"],
       [103, "dispatched"],
       [102, "dispatched"],
@@ -117,7 +117,7 @@ describe("approve", () => {
     const s = reduce(initialState(NOW), approve());
     const o = s.orders[0]!;
     expect(o).toMatchObject({ no: 105, party: "Patil Builders", vehicle: "MH-13-AB-4521", status: "pending" });
-    expect(o.items).toEqual([{ material: "cement_opc53", qty: 50, unit: "bag" }]);
+    expect(o.items).toEqual([{ material: "cement_opc53", qty: 50, unit: "bag", rate: 41_000 }]);
     expect(s.seq).toBe(105);
   });
   it("rejects bad input without changing state", () => {
@@ -169,7 +169,7 @@ describe("gate rules", () => {
   it("reset restores sample data and keeps the counter moving", () => {
     const s1 = withOrder();
     const s2 = reduce(s1, { type: "reset", at: NOW });
-    expect(s2.orders).toHaveLength(3);
+    expect(todaysOrders(s2, NOW)).toHaveLength(3);
     expect(s2.seq).toBe(104);
     expect(s2.rev).toBeGreaterThan(s1.rev);
   });

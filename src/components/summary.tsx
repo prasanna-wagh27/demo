@@ -63,7 +63,7 @@ export function Tabs<T extends string>({
   items: { id: T; label: string; count?: number }[];
 }) {
   return (
-    <div role="tablist" className="flex gap-1 border-b border-border">
+    <div role="tablist" className="flex max-w-full gap-0.5 overflow-x-auto border-b border-border [scrollbar-width:none] md:gap-1 [&::-webkit-scrollbar]:hidden">
       {items.map((it) => {
         const active = it.id === value;
         return (
@@ -74,13 +74,13 @@ export function Tabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(it.id)}
             className={cn(
-              "-mb-px flex h-12 items-center gap-2 border-b-[3px] px-4 text-base font-bold transition-colors",
+              "-mb-px flex h-12 shrink-0 items-center gap-1.5 border-b-[3px] px-3 text-[15px] font-bold whitespace-nowrap transition-colors md:gap-2 md:px-4 md:text-base",
               active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             {it.label}
             {it.count !== undefined && (
-              <span className={cn("tnum rounded-full px-2 text-xs leading-5", active ? "bg-primary-soft text-primary-strong" : "bg-muted")}>
+              <span className={cn("tnum hidden rounded-full px-2 text-xs leading-5 sm:inline", active ? "bg-primary-soft text-primary-strong" : "bg-muted")}>
                 {it.count}
               </span>
             )}

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { ASSETS } from "./assets.generated";
-import { type Action, type DemoState, MATERIALS, type ItemInput, initialState, normalizeState, reduce } from "../src/lib/store";
+import { type Action, type DemoState, MATERIALS, type ItemInput, type PayInput, type PayMode, initialState, normalizeState, reduce } from "../src/lib/store";
 
 interface Env {
   ROOM: DurableObjectNamespace<Room>;
@@ -10,7 +10,7 @@ const ROOM_RE = /^\/api\/room\/([A-Z0-9]{4,12})$/;
 // Actions are tiny (a photo adds <= 60 KB); the first device seeding a room sends its whole state, <= ~1 MB.
 const MAX_MESSAGE = 1024 * 1024;
 const IDLE_MS = 7 * 24 * 3600 * 1000;
-const ACTIONS = new Set(["approve", "vehicle", "photo", "print", "dispatch", "undo", "cancel", "reset"]);
+const ACTIONS = new Set(["approve", "vehicle", "photo", "print", "dispatch", "undo", "cancel", "reset", "receive", "unpay", "party"]);
 
 /** Accepts only well-formed actions; the server stamps its own clock so all devices agree on times. */
 function parseAction(raw: unknown): Action | null {
@@ -19,7 +19,19 @@ function parseAction(raw: unknown): Action | null {
   if (typeof a.type !== "string" || !ACTIONS.has(a.type)) return null;
   const at = Date.now();
   if (a.type === "reset") return { type: "reset", at };
+  // Money values and names are fully validated by the reducer; only the outer shape is checked here.
+  if (a.type === "party") {
+    const ok = typeof a.name === "string" && typeof a.phone === "string" && typeof a.opening === "number" && typeof a.limit === "number";
+    return ok ? { type: "party", at, name: a.name as string, phone: a.phone as string, opening: a.opening as number, limit: a.limit as number } : null;
+  }
   if (typeof a.id !== "string") return null;
+  if (a.type === "unpay") return { type: "unpay", id: a.id, at };
+  if (a.type === "receive") {
+    if (typeof a.party !== "string" || typeof a.amount !== "number" || typeof a.mode !== "string") return null;
+    if (a.ref !== undefined && typeof a.ref !== "string") return null;
+    if (a.orderId !== undefined && typeof a.orderId !== "string") return null;
+    return { type: "receive", id: a.id, at, party: a.party, amount: a.amount, mode: a.mode as PayMode, ref: a.ref as string | undefined, orderId: a.orderId as string | undefined };
+  }
   // Vehicle and photo values are fully validated by the reducer; only the outer shape is checked here.
   if (a.type === "vehicle") return typeof a.vehicle === "string" ? { type: "vehicle", id: a.id, at, vehicle: a.vehicle } : null;
   if (a.type === "photo") {
@@ -29,7 +41,9 @@ function parseAction(raw: unknown): Action | null {
   if (typeof a.party !== "string" || typeof a.vehicle !== "string" || !Array.isArray(a.items)) return null;
   // Items are fully validated by the reducer (sanitizeItems); only the outer shape is checked here.
   if (a.items.length > 8 || a.items.some((i) => !i || typeof i !== "object" || !((i as ItemInput).material in MATERIALS))) return null;
-  return { type: "approve", id: a.id, at, party: a.party, vehicle: a.vehicle, items: a.items as ItemInput[] };
+  if (a.pay !== undefined && a.pay !== null && typeof a.pay !== "object") return null;
+  const pay = a.pay ? (a.pay as PayInput) : undefined;
+  return { type: "approve", id: a.id, at, party: a.party, vehicle: a.vehicle, items: a.items as ItemInput[], pay };
 }
 
 /** One Durable Object per room code: holds the authoritative state and fans out every change. */

@@ -1,13 +1,18 @@
-import { XCircleIcon } from "@phosphor-icons/react";
+import { HandCoinsIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { fmtTime, slipNo } from "@/lib/format";
+import { useBooks } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
+import { fmtMoney } from "@/lib/money";
+import { partyKey } from "@/lib/party";
 import { latestEvent, type Order } from "@/lib/store";
 import { sync } from "@/lib/sync";
 import { useToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { ConfirmModal } from "./confirm";
 import { ItemLines } from "./item-lines";
+import { PayBadge } from "./pay";
+import { PaymentModal } from "./payment-modal";
 import { PhotoThumb } from "./photo";
 import { STATUS_STYLE, StatusBadge, VehiclePlate } from "./status";
 import { Button } from "./ui/button";
@@ -28,6 +33,10 @@ export function OfficeOrderCard({ order }: { order: Order }) {
   const { t } = useI18n();
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
+  const [collect, setCollect] = useState(false);
+  const books = useBooks();
+  const money = books.byOrder.get(order.id);
+  const party = books.byParty.get(partyKey(order.party));
   const fresh = Date.now() - order.updatedAt < FRESH_MS;
   const flash = fresh ? (order.status === "dispatched" ? "animate-flash-green" : "animate-flash") : "";
   const cancellable = order.status === "pending" || order.status === "printed";
@@ -56,6 +65,21 @@ export function OfficeOrderCard({ order }: { order: Order }) {
         <StatusBadge status={order.status} />
       </div>
       <ItemLines items={order.items} muted={order.status === "cancelled"} className="mt-1.5" />
+      {money && order.status !== "cancelled" && (
+        <div data-testid="order-money" className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border pt-2.5">
+          <span className="tnum text-[19px] leading-none font-extrabold tracking-[-0.02em]">{fmtMoney(money.total)}</span>
+          <PayBadge book={money} />
+          {money.due > 0 && (
+            <span className="tnum text-sm font-bold text-danger-strong">{t("o.dueLeft", { amt: fmtMoney(money.due) })}</span>
+          )}
+          {money.due > 0 && (
+            <Button variant="outline" size="sm" className="-mr-1 ml-auto h-9 shrink-0" data-testid="collect" onClick={() => setCollect(true)}>
+              <HandCoinsIcon weight="bold" />
+              {t("o.collect")}
+            </Button>
+          )}
+        </div>
+      )}
       <div className="mt-2 flex items-center gap-2.5 border-t border-border pt-2.5">
         <PhotoThumb src={order.photo} title={`${slipNo(order.no)}${order.vehicle ? ` · ${order.vehicle}` : ""}`} className="size-11" />
         {order.vehicle ? (
@@ -75,6 +99,7 @@ export function OfficeOrderCard({ order }: { order: Order }) {
           </Button>
         )}
       </div>
+      <PaymentModal book={party} orderId={order.id} open={collect} onOpenChange={setCollect} />
       <ConfirmModal
         open={confirm}
         onOpenChange={setConfirm}

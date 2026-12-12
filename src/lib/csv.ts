@@ -1,3 +1,4 @@
+import { type Books, type DayStat, ledgerRows, type PartyBook } from "./books";
 import { fmtQty } from "./format";
 import type { Order } from "./store";
 import { DICTIONARIES } from "./translations";
@@ -36,4 +37,32 @@ export function downloadCsv(name: string, text: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const rupees = (paise: number) => (paise / 100).toFixed(2);
+const stamp = (ts: number) =>
+  new Date(ts).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+const toCsv = (rows: (string | number)[][]) => `﻿${rows.map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
+
+/** One row per day: how much was sold, how much of it is collected, and the cash that came in. */
+export function dailySalesCsv(days: DayStat[]): string {
+  const rows: (string | number)[][] = [["Date", "Orders", "Sales (Rs)", "Collected (Rs)", "Still due (Rs)", "Cash received that day (Rs)"]];
+  for (const d of days) rows.push([stamp(d.start), d.orders, rupees(d.sales), rupees(d.collected), rupees(d.due), rupees(d.received)]);
+  return toCsv(rows);
+}
+
+/** A party's account statement, oldest first, with the running balance. */
+export function statementCsv(book: PartyBook, books: Books): string {
+  const rows: (string | number)[][] = [["Date", "Details", "Billed (Rs)", "Received (Rs)", "Balance (Rs)"]];
+  for (const r of ledgerRows(book, books)) {
+    const detail =
+      r.kind === "opening"
+        ? "Opening balance"
+        : r.kind === "order"
+          ? `Slip GD-${r.order.no}`
+          : `Payment ${r.payment.mode.toUpperCase()}${r.payment.ref ? ` ${r.payment.ref}` : ""}${r.payment.orderId ? "" : " (on account)"}`;
+    rows.push([r.kind === "opening" ? "" : stamp(r.at), detail, r.debit ? rupees(r.debit) : "", r.credit ? rupees(r.credit) : "", rupees(r.balance)]);
+  }
+  return toCsv(rows);
 }

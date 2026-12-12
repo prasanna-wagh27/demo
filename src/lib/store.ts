@@ -2,10 +2,19 @@
  * Pure dispatch logic: no DOM, no I/O. Shared by the browser and the optional sync worker,
  * so both always compute identical results for the same action.
  */
-import { MAX_PHOTO_CHARS, samplePhoto } from "./photo";
+import { startOfDay } from "./dates";
+import { defaultRate, MAX_MONEY, orderTotal } from "./money";
+import { cleanName, cleanPhone, partyKey } from "./party";
+import { MAX_PHOTO_CHARS } from "./photo";
+import { seedState } from "./seed";
+
+export { startOfDay };
 
 export type Status = "pending" | "printed" | "dispatched" | "cancelled";
 export type Unit = "bag" | "brass" | "ton" | "kg" | "piece";
+/** How money came in. Credit is not a mode: it is simply an order with nothing received yet. */
+export type PayMode = "cash" | "upi" | "cheque" | "bank";
+export const PAY_MODES: readonly PayMode[] = ["upi", "cash", "cheque", "bank"];
 
 /** `unit` is the auto-matched default; `units` lists what the office may switch to (steel: Kg or Ton). */
 export const MATERIALS = {
@@ -27,6 +36,8 @@ export interface Item {
   material: MaterialKey;
   qty: number;
   unit: Unit;
+  /** Selling rate in paise per `unit`, fixed when the order is approved. */
+  rate: number;
 }
 
 export interface Order {
@@ -48,22 +59,60 @@ export interface Order {
   updatedAt: number;
 }
 
+/** Money received from a party. `payments` is the only source of "received": orders never store it. */
+export interface Payment {
+  id: string;
+  /** partyKey() of the paying party. */
+  party: string;
+  /** Paise, always > 0. */
+  amount: number;
+  mode: PayMode;
+  at: number;
+  /** Set when it was taken against one order; otherwise it is on account and clears the oldest dues first. */
+  orderId?: string;
+  /** UPI transaction id, cheque number, etc. */
+  ref?: string;
+}
+
+export interface Party {
+  key: string;
+  name: string;
+  phone: string;
+  /** Paise the party already owed before using this system. */
+  opening: number;
+  /** Paise of credit the office is comfortable giving; 0 means no limit set. */
+  limit: number;
+}
+
 export interface DemoState {
   /** Monotonic change counter. */
   rev: number;
   /** Last issued order number. */
   seq: number;
   orders: Order[];
+  parties: Party[];
+  payments: Payment[];
 }
 
 export interface ItemInput {
   material: MaterialKey;
   qty: number;
   unit?: Unit | undefined;
+  /** Paise per unit; the price list is used when missing. */
+  rate?: number | undefined;
+}
+
+/** Payment taken at the counter together with the approval. Omit it for a credit sale. */
+export interface PayInput {
+  mode: PayMode;
+  amount: number;
 }
 
 export type Action =
-  | { type: "approve"; id: string; at: number; party: string; vehicle: string; items: ItemInput[] }
+  | { type: "approve"; id: string; at: number; party: string; vehicle: string; items: ItemInput[]; pay?: PayInput | undefined }
+  | { type: "receive"; id: string; at: number; party: string; amount: number; mode: PayMode; ref?: string | undefined; orderId?: string | undefined }
+  | { type: "unpay"; id: string; at: number }
+  | { type: "party"; at: number; name: string; phone: string; opening: number; limit: number }
   | { type: "vehicle"; id: string; at: number; vehicle: string }
   | { type: "photo"; id: string; at: number; photo: string | null }
   | { type: "print"; id: string; at: number }
@@ -73,7 +122,9 @@ export type Action =
   | { type: "reset"; at: number };
 
 export const MAX_ITEMS = 8;
-const MAX_ORDERS = 100;
+const MAX_ORDERS = 400;
+const MAX_PAYMENTS = 800;
+const MAX_PARTIES = 200;
 const MAX_QTY = 100_000;
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 /** Only the newest orders keep their photo, so state can never grow without bound. */
@@ -93,6 +144,13 @@ export function unitsOf(material: MaterialKey): readonly Unit[] {
   return MATERIALS[material].units;
 }
 
+/** A positive whole number of paise within the sanity cap. */
+const isMoney = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v > 0 && v <= MAX_MONEY;
+const isMoneyOrZero = (v: unknown): v is number => v === 0 || isMoney(v);
+const isMode = (v: unknown): v is PayMode => typeof v === "string" && (PAY_MODES as readonly string[]).includes(v);
+const cleanRef = (raw: unknown) => String(raw ?? "").replace(/[^\p{L}\p{N} ._/#-]/gu, "").trim().slice(0, 40);
+
 /** Validates and normalises line items. Returns null if the list is empty, too long or any line is bad. */
 export function sanitizeItems(raw: unknown): Item[] | null {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_ITEMS) return null;
@@ -103,7 +161,8 @@ export function sanitizeItems(raw: unknown): Item[] | null {
     if (qty === null) return null;
     const allowed: readonly Unit[] = unitsOf(r.material);
     const unit = r.unit && allowed.includes(r.unit) ? r.unit : unitOf(r.material);
-    items.push({ material: r.material, qty, unit });
+    const rate = isMoney(r.rate) ? r.rate : defaultRate(r.material, unit);
+    items.push({ material: r.material, qty, unit, rate });
   }
   return items;
 }
@@ -122,70 +181,16 @@ export function parseQty(raw: string): number | null {
   return Math.round(n * 100) / 100;
 }
 
-export function startOfDay(ts: number): number {
-  const d = new Date(ts);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
 
-function ago(now: number, minutes: number): number {
-  return Math.max(now - minutes * 60_000, startOfDay(now) + 60_000);
-}
-
-/** Three realistic orders so the demo looks alive the moment it opens. */
+/** Three orders for today plus 30 days of history, so the dashboard looks alive the moment it opens. */
 export function initialState(now: number): DemoState {
-  const base = { printCount: 0 };
-  return {
-    rev: 1,
-    seq: 104,
-    orders: [
-      {
-        ...base,
-        id: "seed-0104",
-        no: 104,
-        party: "Patil Builders",
-        vehicle: "MH-13-AB-4521",
-        items: [
-          { material: "cement_opc53", qty: 50, unit: "bag" },
-          { material: "sand_river", qty: 2, unit: "brass" },
-          { material: "steel_tmt12", qty: 500, unit: "kg" },
-        ],
-        status: "pending",
-        approvedAt: ago(now, 4),
-        updatedAt: ago(now, 4),
-      },
-      {
-        ...base,
-        id: "seed-0103",
-        no: 103,
-        party: "Jadhav Constructions",
-        vehicle: "MH-13-CX-2290",
-        items: [{ material: "sand_river", qty: 2, unit: "brass" }],
-        status: "dispatched",
-        approvedAt: ago(now, 62),
-        printedAt: ago(now, 55),
-        printCount: 1,
-        dispatchedAt: ago(now, 48),
-        photo: samplePhoto("MH-13-CX-2290", "#d8b56a"),
-        updatedAt: ago(now, 48),
-      },
-      {
-        ...base,
-        id: "seed-0102",
-        no: 102,
-        party: "Kale Infra",
-        vehicle: "MH-12-KP-7731",
-        items: [{ material: "steel_tmt12", qty: 1.5, unit: "ton" }],
-        status: "dispatched",
-        approvedAt: ago(now, 118),
-        printedAt: ago(now, 110),
-        printCount: 1,
-        dispatchedAt: ago(now, 101),
-        photo: samplePhoto("MH-12-KP-7731", "#7d8791"),
-        updatedAt: ago(now, 101),
-      },
-    ],
-  };
+  return seedState(now);
+}
+
+/** Finds the master record for a party name, if there is one. */
+export function findParty(state: Pick<DemoState, "parties">, name: string): Party | undefined {
+  const key = partyKey(name);
+  return state.parties.find((p) => p.key === key);
 }
 
 function patch(state: DemoState, id: string, change: (o: Order) => Order | null): DemoState {
@@ -219,13 +224,26 @@ export function reduce(state: DemoState, action: Action): DemoState {
   const at = Number.isFinite(action.at) ? action.at : Date.now();
   switch (action.type) {
     case "approve": {
-      const party = String(action.party ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+      const typed = cleanName(action.party);
       const rawVehicle = String(action.vehicle ?? "").trim();
       // Blank is allowed (the godown fills it in at the gate); a typed value must be a real plate.
       const vehicle = rawVehicle ? normalizeVehicle(rawVehicle) : "";
       const items = sanitizeItems(action.items);
-      if (!party || vehicle === null || !items) return state;
+      if (!typed || vehicle === null || !items) return state;
       if (!ID_RE.test(String(action.id)) || state.orders.some((o) => o.id === action.id)) return state;
+      // A known party keeps its saved spelling; a new one gets a ledger of its own.
+      const known = findParty(state, typed);
+      if (!known && state.parties.length >= MAX_PARTIES) return state;
+      const master: Party = known ?? { key: partyKey(typed), name: typed, phone: "", opening: 0, limit: 0 };
+      const party = master.name;
+      const total = orderTotal({ items });
+      // Money taken at the counter must be a real mode and no more than the bill.
+      let paid: Payment | null = null;
+      if (action.pay) {
+        const { mode, amount } = action.pay;
+        if (!isMode(mode) || !isMoney(amount) || amount > total) return state;
+        paid = { id: `pay-${action.id}`, party: master.key, amount, mode, at, orderId: action.id };
+      }
       const no = state.seq + 1;
       const order: Order = {
         id: action.id,
@@ -238,8 +256,48 @@ export function reduce(state: DemoState, action: Action): DemoState {
         printCount: 0,
         updatedAt: at,
       };
-      const orders = [order, ...state.orders].sort((a, b) => b.no - a.no).slice(0, MAX_ORDERS);
-      return { rev: state.rev + 1, seq: no, orders };
+      const sorted = [order, ...state.orders].sort((a, b) => b.no - a.no);
+      const orders = sorted.slice(0, MAX_ORDERS);
+      // Receipts of orders that fell off the end go with them, so no ledger keeps a payment for a bill it cannot see.
+      const gone = new Set(sorted.slice(MAX_ORDERS).map((o) => o.id));
+      const all = paid ? [paid, ...state.payments] : state.payments;
+      const payments = (gone.size ? all.filter((p) => !p.orderId || !gone.has(p.orderId)) : all).slice(0, MAX_PAYMENTS);
+      const parties = known ? state.parties : [...state.parties, master];
+      return { rev: state.rev + 1, seq: no, orders, parties, payments };
+    }
+    case "receive": {
+      const master = findParty(state, String(action.party ?? ""));
+      if (!master || !isMoney(action.amount) || !isMode(action.mode)) return state;
+      if (!ID_RE.test(String(action.id)) || state.payments.some((p) => p.id === action.id)) return state;
+      if (action.orderId !== undefined) {
+        const o = state.orders.find((x) => x.id === action.orderId);
+        if (!o || o.status === "cancelled" || partyKey(o.party) !== master.key) return state;
+      }
+      const ref = cleanRef(action.ref);
+      const payment: Payment = {
+        id: action.id,
+        party: master.key,
+        amount: action.amount,
+        mode: action.mode,
+        at,
+        ...(action.orderId !== undefined ? { orderId: action.orderId } : {}),
+        ...(ref ? { ref } : {}),
+      };
+      return { ...state, rev: state.rev + 1, payments: [payment, ...state.payments].slice(0, MAX_PAYMENTS) };
+    }
+    case "unpay": {
+      if (!state.payments.some((p) => p.id === action.id)) return state;
+      return { ...state, rev: state.rev + 1, payments: state.payments.filter((p) => p.id !== action.id) };
+    }
+    case "party": {
+      const name = cleanName(action.name);
+      if (!name || !isMoneyOrZero(action.opening) || !isMoneyOrZero(action.limit)) return state;
+      const key = partyKey(name);
+      const existing = state.parties.find((p) => p.key === key);
+      if (!existing && state.parties.length >= MAX_PARTIES) return state;
+      const next: Party = { key, name: existing?.name ?? name, phone: cleanPhone(action.phone), opening: action.opening, limit: action.limit };
+      const parties = existing ? state.parties.map((p) => (p.key === key ? next : p)) : [...state.parties, next];
+      return { ...state, rev: state.rev + 1, parties };
     }
     case "vehicle": {
       const vehicle = normalizeVehicle(String(action.vehicle ?? ""));
@@ -312,7 +370,8 @@ function migrateOrder(raw: unknown): Order | null {
   if (Array.isArray(o.items)) items = sanitizeItems(o.items);
   else if (typeof o.material === "string" && o.material in MATERIALS && typeof o.qty === "number") {
     const material = o.material as MaterialKey;
-    items = [{ material, qty: o.qty, unit: material.startsWith("steel") ? "ton" : unitOf(material) }];
+    const unit = material.startsWith("steel") ? "ton" : unitOf(material);
+    items = [{ material, qty: o.qty, unit, rate: defaultRate(material, unit) }];
   }
   if (!items) return null;
   const { material: _m, qty: _q, photo: rawPhoto, ...rest } = o as Record<string, unknown>;
@@ -322,6 +381,37 @@ function migrateOrder(raw: unknown): Order | null {
     items,
     printCount: typeof o.printCount === "number" ? o.printCount : 0,
     ...(photo ? { photo } : {}),
+  };
+}
+
+function migrateParty(raw: unknown): Party | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  const name = cleanName(p.name);
+  if (!name) return null;
+  return {
+    key: partyKey(name),
+    name,
+    phone: cleanPhone(p.phone),
+    opening: isMoneyOrZero(p.opening) ? p.opening : 0,
+    limit: isMoneyOrZero(p.limit) ? p.limit : 0,
+  };
+}
+
+function migratePayment(raw: unknown): Payment | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  if (typeof p.id !== "string" || !ID_RE.test(p.id) || typeof p.party !== "string") return null;
+  if (!isMoney(p.amount) || !isMode(p.mode) || typeof p.at !== "number" || !Number.isFinite(p.at)) return null;
+  const ref = cleanRef(p.ref);
+  return {
+    id: p.id,
+    party: partyKey(p.party),
+    amount: p.amount,
+    mode: p.mode,
+    at: p.at,
+    ...(typeof p.orderId === "string" ? { orderId: p.orderId } : {}),
+    ...(ref ? { ref } : {}),
   };
 }
 
@@ -336,7 +426,30 @@ export function normalizeState(v: unknown): DemoState | null {
     if (!o) return null;
     orders.push(o);
   }
-  return { rev: s.rev, seq: s.seq, orders };
+  // Older saves had no parties or payments; every order's party still gets a ledger.
+  const parties: Party[] = [];
+  const seen = new Set<string>();
+  const addParty = (p: Party) => {
+    if (!seen.has(p.key)) {
+      seen.add(p.key);
+      parties.push(p);
+    }
+  };
+  for (const raw of Array.isArray(s.parties) ? s.parties : []) {
+    const p = migrateParty(raw);
+    if (p) addParty(p);
+  }
+  for (const o of orders) addParty({ key: partyKey(o.party), name: o.party, phone: "", opening: 0, limit: 0 });
+  const ids = new Set<string>();
+  const payments: Payment[] = [];
+  for (const raw of Array.isArray(s.payments) ? s.payments : []) {
+    const p = migratePayment(raw);
+    if (p && seen.has(p.party) && !ids.has(p.id)) {
+      ids.add(p.id);
+      payments.push(p);
+    }
+  }
+  return { rev: s.rev, seq: s.seq, orders, parties, payments };
 }
 
 export function isToday(ts: number, now: number): boolean {

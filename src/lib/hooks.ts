@@ -1,4 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { type Books, buildBooks } from "./books";
+import type { DemoState } from "./store";
 import { sync } from "./sync";
 
 export const useDemoState = () => useSyncExternalStore(sync.subscribe, sync.getState);
@@ -34,4 +36,13 @@ export function useRole(): [Role, (r: Role) => void] {
       if (r !== role) location.hash = `/${r}`;
     },
   ];
+}
+
+let booksCache: { state: DemoState; books: Books } | null = null;
+
+/** Ledgers for the current state. Computed once per state change and shared by every component. */
+export function useBooks(): Books {
+  const state = useDemoState();
+  if (booksCache?.state !== state) booksCache = { state, books: buildBooks(state) };
+  return booksCache.books;
 }
