@@ -273,6 +273,8 @@ export const en = {
   "toast.payRemoved": "Payment deleted",
   "toast.partySaved": "{name} saved",
 
+  "nav.menu": "Menu",
+
   "unit.bag": "Bag",
   "unit.bags": "Bags",
   "unit.brass": "Brass",
@@ -566,6 +568,8 @@ export const mr: Record<Key, string> = {
   "toast.paid": "{name} कडून {amt} मिळाले",
   "toast.payRemoved": "पेमेंट काढले",
   "toast.partySaved": "{name} सेव्ह झाली",
+
+  "nav.menu": "मेनू",
 
   "unit.bag": "बॅग",
   "unit.bags": "बॅग",

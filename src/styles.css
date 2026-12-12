@@ -192,6 +192,17 @@
     translate: 0 0;
   }
 }
+@keyframes drawer-in {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+.animate-drawer-in {
+  animation: drawer-in 0.2s ease-out;
+}
 .animate-fade-in {
   animation: fade-in 0.15s ease-out;
 }

@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { ConfirmModal } from "@/components/confirm";
 import { ConnectDialog } from "@/components/connect-dialog";
 import { Header } from "@/components/header";
-import { SummaryStrip, Tabs } from "@/components/summary";
+import { MenuDrawer, Sidebar, type View } from "@/components/sidebar";
+import { SummaryStrip } from "@/components/summary";
 import { STORE } from "@/lib/config";
 import { useBooks, useDemoState, useNow, useRole } from "@/lib/hooks";
 import { I18nProvider, useI18n } from "@/lib/i18n";
@@ -16,8 +17,6 @@ import { GateLog } from "@/screens/log";
 import { OfficeOrders } from "@/screens/office";
 import { PartiesScreen } from "@/screens/parties";
 
-type View = "dash" | "orders" | "log" | "parties";
-
 function Shell() {
   const [role, setRole] = useRole();
   const { t, lang } = useI18n();
@@ -26,6 +25,7 @@ function Shell() {
   const now = useNow(15_000);
   const [view, setView] = useState<View>("dash");
   const [openParty, setOpenParty] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
   const books = useBooks();
   const [connect, setConnect] = useState(false);
   const [reset, setReset] = useState(false);
@@ -43,47 +43,49 @@ function Shell() {
     document.title = `${t(`role.${role}`)} · ${STORE[lang]}`;
   }, [role, lang, t]);
 
+  const counts = {
+    orders: orders.filter((o) => o.status !== "dispatched" && o.status !== "cancelled").length,
+    // Same rows the log shows: loads that actually left the gate.
+    log: orders.filter((o) => o.status === "dispatched").length,
+    parties: books.partiesWithDues,
+  };
+  const title = { dash: t("tab.dash"), orders: t("tab.orders"), log: t("tab.log"), parties: t("tab.parties") }[view];
+
+  const office = (
+    <>
+      <h1 className="text-[22px] leading-tight font-extrabold tracking-[-0.02em] md:text-2xl">{title}</h1>
+      {(view === "orders" || view === "log") && <SummaryStrip summary={summary} />}
+      <div>
+        {view === "dash" && (
+          <Dashboard
+            now={now}
+            onViewParties={() => setView("parties")}
+            onOpenParty={(key) => {
+              setView("parties");
+              setOpenParty(key);
+            }}
+          />
+        )}
+        {view === "orders" && <OfficeOrders orders={orders} />}
+        {view === "log" && <GateLog orders={orders} />}
+        {view === "parties" && <PartiesScreen now={now} open={openParty} onOpen={setOpenParty} />}
+      </div>
+    </>
+  );
+
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header role={role} onRole={setRole} onConnect={() => setConnect(true)} />
-      <main className="no-print mx-auto w-full max-w-[1240px] flex-1 px-4 pt-4 pb-10 md:px-8 md:pt-6">
-        <div className="flex flex-col gap-4 md:gap-5">
-          {isOffice ? (
-            <>
-              {(view === "orders" || view === "log") && <SummaryStrip summary={summary} />}
-              <Tabs
-                value={view}
-                onChange={setView}
-                items={[
-                  { id: "dash", label: t("tab.dash") },
-                  { id: "orders", label: t("tab.orders"), count: orders.filter((o) => o.status !== "dispatched" && o.status !== "cancelled").length },
-                  // Same rows the log shows: loads that actually left the gate.
-                  { id: "log", label: t("tab.log"), count: orders.filter((o) => o.status === "dispatched").length },
-                  { id: "parties", label: t("tab.parties"), count: books.partiesWithDues },
-                ]}
-              />
-              <div className="pt-1">
-                {view === "dash" && (
-                  <Dashboard
-                    now={now}
-                    onViewParties={() => setView("parties")}
-                    onOpenParty={(key) => {
-                      setView("parties");
-                      setOpenParty(key);
-                    }}
-                  />
-                )}
-                {view === "orders" && <OfficeOrders orders={orders} />}
-                {view === "log" && <GateLog orders={orders} />}
-                {view === "parties" && <PartiesScreen now={now} open={openParty} onOpen={setOpenParty} />}
-              </div>
-            </>
-          ) : (
-            // Godown workers always land on the live queue: no tabs, no log.
-            <GodownQueue orders={orders} />
-          )}
-        </div>
-      </main>
+      <Header role={role} onRole={setRole} onConnect={() => setConnect(true)} onMenu={isOffice ? () => setMenu(true) : undefined} />
+      <div className="flex flex-1">
+        {isOffice && <Sidebar view={view} onChange={setView} counts={counts} />}
+        <main className="no-print mx-auto w-full min-w-0 max-w-[1240px] flex-1 px-4 pt-4 pb-10 md:px-8 md:pt-6">
+          <div className="flex flex-col gap-4 md:gap-5">
+            {/* Godown workers always land on the live queue: no menu, no log. */}
+            {isOffice ? office : <GodownQueue orders={orders} />}
+          </div>
+        </main>
+      </div>
+      {isOffice && <MenuDrawer open={menu} onOpenChange={setMenu} view={view} onChange={setView} counts={counts} />}
       <footer className="no-print border-t border-border bg-card px-4 py-2 pb-[calc(8px+env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-[1240px] justify-end md:px-8">
           <button

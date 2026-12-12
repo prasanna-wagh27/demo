@@ -1,4 +1,4 @@
-import { BuildingsIcon, DevicesIcon, WarehouseIcon } from "@phosphor-icons/react";
+import { BuildingsIcon, DevicesIcon, ListIcon, WarehouseIcon } from "@phosphor-icons/react";
 import { STORE } from "@/lib/config";
 import { type Role, useSyncStatus } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
@@ -96,16 +96,30 @@ export function Header({
   role,
   onRole,
   onConnect,
+  onMenu,
 }: {
   role: Role;
   onRole: (r: Role) => void;
   onConnect: () => void;
+  /** Office only, phones only: opens the navigation drawer. */
+  onMenu?: (() => void) | undefined;
 }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   return (
     <header className="no-print sticky top-0 z-30 bg-card pt-[env(safe-area-inset-top)] shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
       <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-2 px-4 md:px-8">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          {onMenu && (
+            <button
+              type="button"
+              data-testid="menu-button"
+              onClick={onMenu}
+              aria-label={t("nav.menu")}
+              className="-ml-2 grid size-11 shrink-0 place-items-center rounded-xl text-foreground hover:bg-muted md:hidden"
+            >
+              <ListIcon weight="bold" className="size-6" />
+            </button>
+          )}
           <LogoGlyph className="size-9 shrink-0" />
           <div className="min-w-0">
             <p className="line-clamp-2 text-[15px] leading-tight font-bold tracking-[-0.01em] md:truncate md:text-lg">
