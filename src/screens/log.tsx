@@ -1,4 +1,4 @@
-import { DownloadSimpleIcon, SealCheckIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { ItemLines } from "@/components/item-lines";
 import { PhotoThumb } from "@/components/photo";
 import { VehiclePlate } from "@/components/status";
@@ -22,7 +22,7 @@ function Vehicle({ o }: { o: Order }) {
   );
 }
 
-/** Daily Gate-Out Log: only loads that actually left the gate, each matching an office approval. */
+/** Today's Dispatches: only loads that actually left the gate, each matching an office approval. */
 export function GateLog({ orders }: { orders: Order[] }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -37,21 +37,11 @@ export function GateLog({ orders }: { orders: Order[] }) {
     }
     const d = new Date();
     const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    downloadCsv(`gate-out-log-${stamp}.csv`, gateLogCsv(rows));
+    downloadCsv(`dispatch-log-${stamp}.csv`, gateLogCsv(rows));
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        data-testid="gate-check"
-        className="flex items-start gap-3 rounded-2xl border border-success/40 bg-success-soft p-3.5 text-success-strong"
-      >
-        <SealCheckIcon weight="fill" className="size-6 shrink-0 text-success" />
-        <p className="text-[15px] leading-snug font-bold">
-          {rows.length > 0 ? t("log.gateOk", { n: rows.length }) : t("log.gateNone")}
-        </p>
-      </div>
-
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold tracking-[-0.01em]">{t("log.title")}</h2>
         <Button variant="outline" size="default" data-testid="export-csv" onClick={exportCsv} disabled={rows.length === 0}>

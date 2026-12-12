@@ -1,5 +1,4 @@
 import {
-  BellRingingIcon,
   CameraIcon,
   CaretDownIcon,
   CheckCircleIcon,
@@ -252,8 +251,7 @@ function QueueCard({ order, onPrint }: { order: Order; onPrint: (id: string) => 
         </div>
       )}
 
-      <div className="mt-4 rounded-xl bg-surface px-3.5 pt-3 pb-1.5">
-        <p className="text-sm font-semibold text-muted-foreground">{t("g.loadExact")}</p>
+      <div className="mt-4 rounded-xl bg-surface px-3.5 py-1">
         <ItemLines items={order.items} size="xl" />
       </div>
 
@@ -297,7 +295,7 @@ function SoundButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
       ) : (
         <SpeakerSlashIcon weight="fill" className="size-5 text-muted-foreground" />
       )}
-      {on ? t("g.soundOn") : t("g.soundOff")}
+      {t("g.sound")}
     </button>
   );
 }
@@ -310,7 +308,6 @@ export function GodownQueue({ orders }: { orders: Order[] }) {
   const audioReady = useAudioReady();
 
   const queue = orders.filter((o) => o.status === "pending" || o.status === "printed").sort((a, b) => b.no - a.no);
-  const waitingNew = queue.filter((o) => o.status === "pending" && o.printCount === 0).length;
   const done = orders
     .filter((o) => o.status === "dispatched")
     .sort((a, b) => (b.dispatchedAt ?? 0) - (a.dispatchedAt ?? 0));
@@ -341,19 +338,6 @@ export function GodownQueue({ orders }: { orders: Order[] }) {
         <SoundButton on={soundOn} onToggle={() => setSoundOn((s) => !s)} />
       </div>
       {soundOn && !audioReady && <p className="-mt-2 text-right text-xs text-muted-foreground">{t("g.soundTap")}</p>}
-
-      {waitingNew > 0 && (
-        <div
-          role="alert"
-          data-testid="new-order-alert"
-          className="flex items-center gap-3 rounded-2xl bg-primary px-4 py-3.5 text-white shadow-[0_4px_14px_rgba(247,107,21,0.35)]"
-        >
-          <BellRingingIcon weight="fill" className="size-8 shrink-0 animate-pulse-dot" />
-          <p className="text-xl leading-tight font-extrabold">
-            {waitingNew > 1 ? t("g.alertMany", { n: waitingNew }) : t("g.alert")}
-          </p>
-        </div>
-      )}
 
       {queue.length === 0 ? (
         <Card className="grid place-items-center gap-2 px-6 py-14 text-center">

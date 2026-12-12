@@ -50,13 +50,22 @@ export function SlipModal({ orderId, onClose }: { orderId: string; onClose: () =
         open
         onOpenChange={(o) => !o && onClose()}
         title={t("slip.modalTitle")}
-        description={t("slip.hint")}
         closeLabel={t("slip.close")}
         className="max-w-[26rem]"
         footer={
           order && printable ? (
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <Button variant="outline" size="xl" className="sm:flex-1" onClick={onClose}>
+              <Button
+                variant="outline"
+                size="xl"
+                className="sm:flex-1"
+                onClick={(e) => {
+                  // Keep this tap from reaching anything underneath (e.g. Material Out on the card).
+                  e.stopPropagation();
+                  e.preventDefault();
+                  onClose();
+                }}
+              >
                 {t("slip.close")}
               </Button>
               <Button size="xl" className="sm:flex-[1.6]" onClick={printNow} disabled={done} data-testid="print-now">

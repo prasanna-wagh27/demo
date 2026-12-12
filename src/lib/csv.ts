@@ -16,7 +16,7 @@ const clock = (ts: number | undefined) =>
 /** English text so the file reads the same on any machine; one row per dispatched load. */
 export function gateLogCsv(orders: Order[]): string {
   const en = DICTIONARIES.en;
-  const rows = [["Slip", "Party", "Vehicle", "Approved items", "Photo proof", "Approved at", "Slip printed at", "Gate-out at"]];
+  const rows = [["Slip", "Party", "Vehicle", "Approved items", "Photo proof", "Approved at", "Slip printed at", "Dispatched at"]];
   for (const o of orders) {
     const items = o.items
       .map((it) => `${fmtQty(it.qty)} ${en[UNIT_KEYS[it.unit][it.qty === 1 ? 0 : 1]]} ${en[`mat.${it.material}`]}`)

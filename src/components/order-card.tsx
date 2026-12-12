@@ -23,7 +23,7 @@ const EVENT_STYLE = {
 
 const EVENT_LABEL = { approved: "o.approved", printed: "o.printed", dispatched: "o.out", cancelled: "o.cancelled" } as const;
 
-/** Office-side card in the Live Dispatch Feed. Flashes when its status just changed. */
+/** Office-side card in the Today's Orders. Flashes when its status just changed. */
 export function OfficeOrderCard({ order }: { order: Order }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -78,7 +78,7 @@ export function OfficeOrderCard({ order }: { order: Order }) {
       <ConfirmModal
         open={confirm}
         onOpenChange={setConfirm}
-        title={t("o.cancel")}
+        title={t("o.cancelYes")}
         body={t("o.cancelConfirm", { no: order.no })}
         yes={t("o.cancelYes")}
         no={t("o.keep")}

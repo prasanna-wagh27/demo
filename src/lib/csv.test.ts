@@ -4,14 +4,14 @@ import { initialState } from "./store";
 
 const NOW = new Date(2026, 5, 1, 12, 0, 0).getTime();
 
-describe("gate-out CSV", () => {
+describe("dispatch log CSV", () => {
   const rows = initialState(NOW).orders.filter((o) => o.status === "dispatched");
   const text = gateLogCsv(rows);
   const lines = text.replace("﻿", "").trim().split("\r\n");
 
   it("starts with a BOM and a header, then one row per dispatched load", () => {
     expect(text.startsWith("﻿")).toBe(true);
-    expect(lines[0]).toBe("Slip,Party,Vehicle,Approved items,Photo proof,Approved at,Slip printed at,Gate-out at");
+    expect(lines[0]).toBe("Slip,Party,Vehicle,Approved items,Photo proof,Approved at,Slip printed at,Dispatched at");
     expect(lines).toHaveLength(1 + rows.length);
   });
   it("writes slip, vehicle, English items and photo flag", () => {

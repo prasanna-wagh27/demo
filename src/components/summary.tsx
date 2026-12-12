@@ -41,7 +41,7 @@ export const STAT_TONES = {
   done: { tone: "text-success-strong", chip: "bg-success-soft text-success" },
 } as const;
 
-/** Office KPIs: Today's Approved / Waiting at Godown / Dispatched. */
+/** Office KPIs: Approved / Pending / Dispatched. */
 export function SummaryStrip({ summary }: { summary: Summary }) {
   const { t } = useI18n();
   return (

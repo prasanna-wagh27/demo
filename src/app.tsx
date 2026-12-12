@@ -30,7 +30,7 @@ function Shell() {
   const summary = summarize(orders);
   const isOffice = role === "office";
 
-  // The Gate-Out Log is office-only: switching to Godown always returns to the queue.
+  // The Dispatch Log is office-only: switching to Godown always returns to the queue.
   useEffect(() => {
     if (role === "godown") setView("orders");
   }, [role]);
@@ -64,13 +64,12 @@ function Shell() {
           )}
         </div>
       </main>
-      <footer className="no-print border-t border-border bg-card px-4 py-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 md:px-8">
-          <p className="text-sm text-muted-foreground">{t("foot.note")}</p>
+      <footer className="no-print border-t border-border bg-card px-4 py-2 pb-[calc(8px+env(safe-area-inset-bottom))]">
+        <div className="mx-auto flex max-w-[1240px] justify-end md:px-8">
           <button
             type="button"
             onClick={() => setReset(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <ArrowCounterClockwiseIcon weight="bold" className="size-4" />
             {t("foot.reset")}
