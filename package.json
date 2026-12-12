@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "embed": "node scripts/embed-assets.mjs",
-    "deploy": "pnpm build && pnpm embed && wrangler deploy"
+    "ship": "pnpm build && pnpm embed && wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.1",

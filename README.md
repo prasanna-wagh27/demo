@@ -29,5 +29,5 @@ pnpm install
 pnpm dev          # Vite (single-browser sync only)
 pnpm test         # dispatch-rules unit tests
 pnpm build && pnpm exec wrangler dev   # full stack incl. phone rooms
-pnpm deploy       # build + deploy to Cloudflare Workers
+pnpm ship         # build + embed site + deploy to Cloudflare Workers
 ```
