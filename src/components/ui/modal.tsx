@@ -39,22 +39,22 @@ export function Modal({
           <Dialog.Content
             onFocusOutside={keepOnFocusLoss ? (e) => e.preventDefault() : undefined}
             className={cn(
-              "animate-pop-in relative max-h-[90vh] supports-[height:1dvh]:max-h-[90dvh] w-full max-w-[30rem] overflow-y-auto overscroll-contain rounded-3xl bg-card shadow-xl outline-none",
+              "animate-pop-in relative max-h-[90vh] supports-[height:1dvh]:max-h-[90dvh] w-full max-w-[30rem] overflow-y-auto overscroll-contain rounded-2xl bg-card shadow-xl outline-none",
               className,
             )}
           >
-            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-card px-5 pt-5 pb-3">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-card px-5 pt-4 pb-2">
               <div className="min-w-0">
-                <Dialog.Title className="text-xl leading-tight font-bold tracking-[-0.01em]">{title}</Dialog.Title>
+                <Dialog.Title className="text-lg leading-tight font-semibold">{title}</Dialog.Title>
                 {description ? (
-                  <Dialog.Description className="mt-1 text-[15px] text-muted-foreground">{description}</Dialog.Description>
+                  <Dialog.Description className="mt-0.5 text-sm text-muted-foreground">{description}</Dialog.Description>
                 ) : (
                   <Dialog.Description className="sr-only">{title}</Dialog.Description>
                 )}
               </div>
               <Dialog.Close
                 aria-label={closeLabel}
-                className="grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted"
+                className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
               >
                 <XIcon weight="bold" className="size-5" />
               </Dialog.Close>

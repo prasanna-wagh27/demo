@@ -3,7 +3,7 @@ import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "flex h-12 w-full min-w-0 rounded-xl border border-input bg-card px-3.5 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20";
+  "flex h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-[15px] outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20";
 
 export function Field({
   label,
@@ -17,7 +17,7 @@ export function Field({
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[15px] font-semibold text-body">
+      <label htmlFor={id} className="text-sm font-semibold text-body">
         {label}
       </label>
       {children(id, Boolean(error))}

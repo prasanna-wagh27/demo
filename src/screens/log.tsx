@@ -43,7 +43,7 @@ export function GateLog({ orders }: { orders: Order[] }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold tracking-[-0.01em]">{t("log.title")}</h2>
+        <h2 className="text-base font-semibold">{t("log.title")}</h2>
         <Button variant="outline" size="default" data-testid="export-csv" onClick={exportCsv} disabled={rows.length === 0}>
           <DownloadSimpleIcon weight="bold" className="size-4" />
           {t("log.export")}
@@ -91,7 +91,7 @@ export function GateLog({ orders }: { orders: Order[] }) {
           {/* Mobile: the same four blocks, stacked in a card */}
           <ul className="flex flex-col gap-3 md:hidden">
             {rows.map((o) => (
-              <li key={o.id} data-testid={`log-${o.no}`} className="rounded-2xl border border-border bg-card p-4">
+              <li key={o.id} data-testid={`log-${o.no}`} className="rounded-xl border border-border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="tnum text-[13px] font-bold text-muted-foreground">{slipNo(o.no)}</p>

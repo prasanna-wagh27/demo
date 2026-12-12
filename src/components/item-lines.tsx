@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 
 const SIZES = {
   // Godown: read at arm's length in sunlight.
-  xl: { name: "text-xl leading-tight font-bold", qty: "text-[28px] leading-none font-black", row: "py-3" },
-  md: { name: "text-[16px] leading-snug font-semibold", qty: "text-[16px] leading-snug font-extrabold", row: "py-1.5" },
-  sm: { name: "text-[14px] leading-snug", qty: "text-[14px] leading-snug font-bold", row: "py-1" },
+  xl: { name: "text-[17px] leading-snug font-medium", qty: "text-xl leading-snug font-bold", row: "py-2.5" },
+  md: { name: "text-[15px] leading-snug", qty: "text-[15px] leading-snug font-semibold", row: "py-1.5" },
+  sm: { name: "text-[14px] leading-snug", qty: "text-[14px] leading-snug font-semibold", row: "py-1" },
 } as const;
 
 /**
@@ -34,7 +34,7 @@ export function ItemLines({
         // biome-ignore lint/suspicious/noArrayIndexKey: static list
         <li key={i} className={cn("flex items-baseline gap-3", z.row)}>
           <span className={cn("min-w-0 flex-1 break-words", z.name)}>{material(it.material)}</span>
-          <span className={cn("tnum shrink-0 text-right tracking-[-0.02em]", z.qty)}>
+          <span className={cn("tnum shrink-0 text-right", z.qty)}>
             {fmtQty(it.qty)} <span className="font-bold">{unit(it.unit, it.qty)}</span>
           </span>
         </li>

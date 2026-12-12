@@ -1,6 +1,7 @@
 import { CheckCircleIcon, CircleHalfIcon, HourglassMediumIcon } from "@phosphor-icons/react";
 import type { OrderBook, PayState } from "@/lib/books";
 import { useI18n } from "@/lib/i18n";
+import { fmtMoney } from "@/lib/money";
 import { PAY_MODES, type PayMode } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +12,7 @@ const STYLE: Record<PayState, { badge: string; Icon: typeof CheckCircleIcon }> =
 };
 
 /** Paid / Part paid / On credit, with the payment mode when the bill was settled at the counter. */
-export function PayBadge({ book, className }: { book: Pick<OrderBook, "state" | "modes">; className?: string }) {
+export function PayBadge({ book, className }: { book: Pick<OrderBook, "state" | "modes"> & { due?: number }; className?: string }) {
   const { t } = useI18n();
   const { badge, Icon } = STYLE[book.state];
   const modes = book.modes.map((m) => t(`pay.${m}`)).join(" + ");
@@ -20,14 +21,15 @@ export function PayBadge({ book, className }: { book: Pick<OrderBook, "state" | 
       data-testid="pay-badge"
       data-state={book.state}
       className={cn(
-        "inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] leading-tight font-bold whitespace-nowrap ring-1 ring-inset",
+        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs leading-5 font-semibold whitespace-nowrap",
         badge,
         className,
       )}
     >
-      <Icon weight="fill" className="size-4" />
+      <Icon weight="fill" className="size-3.5" />
       {t(`ps.${book.state}`)}
       {book.state === "paid" && modes ? ` · ${modes}` : ""}
+      {book.state !== "paid" && book.due ? ` · ${t("o.dueLeft", { amt: fmtMoney(book.due) })}` : ""}
     </span>
   );
 }
@@ -61,7 +63,7 @@ export function ModeChips({
             data-testid={`mode-${m}`}
             onClick={() => onChange(m)}
             className={cn(
-              "inline-flex h-11 items-center rounded-xl border px-3.5 text-[15px] font-bold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+              "inline-flex h-10 items-center rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
               on ? "border-ink bg-ink text-white" : "border-input bg-card text-body hover:bg-surface",
             )}
           >

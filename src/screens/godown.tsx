@@ -2,7 +2,6 @@ import {
   CameraIcon,
   CaretDownIcon,
   CheckCircleIcon,
-  ClockIcon,
   PencilSimpleIcon,
   PrinterIcon,
   SpeakerHighIcon,
@@ -14,8 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { ItemLines, ItemSummary } from "@/components/item-lines";
 import { PhotoThumb } from "@/components/photo";
 import { SlipModal } from "@/components/slip-modal";
-import { STAT_TONES, Stat } from "@/components/summary";
-import { STATUS_STYLE, StatusBadge, VehiclePlate } from "@/components/status";
+import { StatusBadge, VehiclePlate } from "@/components/status";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass } from "@/components/ui/field";
@@ -56,30 +54,30 @@ function PhotoProof({ order }: { order: Order }) {
     }
   }
 
-  const picker = (label: string, variant: "outline" | "ghost", extra?: string) => (
+  const picker = (label: string, className?: string) => (
     <label
       className={cn(
-        buttonVariants({ variant, size: "lg" }),
+        buttonVariants({ variant: "outline", size: "lg" }),
         "cursor-pointer has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
         busy && "pointer-events-none opacity-60",
-        extra,
+        className,
       )}
     >
       <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onFile} data-testid="photo-input" />
-      <CameraIcon weight="fill" className="size-5 text-primary" />
+      <CameraIcon weight="regular" className="size-5" />
       {busy ? t("g.photoBusy") : label}
     </label>
   );
 
   if (order.photo) {
     return (
-      <div data-testid="photo-proof" className="flex items-center gap-3 rounded-xl border border-success/40 bg-success-soft p-2.5">
-        <PhotoThumb src={order.photo} title={title} className="size-16" />
-        <p className="min-w-0 flex-1 text-[15px] leading-tight font-bold text-success-strong">
-          <CheckCircleIcon weight="fill" className="mr-1 -mt-0.5 inline size-5" />
+      <div data-testid="photo-proof" className="flex items-center gap-3 rounded-lg bg-success-soft p-2">
+        <PhotoThumb src={order.photo} title={title} className="size-12" />
+        <p className="min-w-0 flex-1 text-sm leading-tight font-semibold text-success-strong">
+          <CheckCircleIcon weight="fill" className="mr-1 -mt-0.5 inline size-4" />
           {t("g.photoLabel")}
         </p>
-        <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer")}>
+        <label className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "cursor-pointer text-body")}>
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onFile} />
           {t("g.photoRetake")}
         </label>
@@ -87,7 +85,7 @@ function PhotoProof({ order }: { order: Order }) {
           type="button"
           aria-label={t("g.photoRemove")}
           onClick={() => attach(null)}
-          className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-danger-soft hover:text-danger-strong"
+          className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-danger-soft hover:text-danger-strong"
         >
           <XIcon weight="bold" className="size-4" />
         </button>
@@ -95,13 +93,13 @@ function PhotoProof({ order }: { order: Order }) {
     );
   }
   return (
-    <div data-testid="photo-proof" className="flex flex-col items-center gap-1">
-      {picker(t("g.photoAdd"), "outline", "w-full")}
+    <div data-testid="photo-proof" className="flex items-center gap-2">
+      {picker(t("g.photoAdd"), "flex-1")}
       <button
         type="button"
         data-testid="photo-sample"
         onClick={() => attach(samplePhoto(order.vehicle))}
-        className="h-9 rounded-lg px-3 text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="h-11 shrink-0 rounded-lg px-3 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
       >
         {t("g.photoSample")}
       </button>
@@ -162,32 +160,23 @@ function QueueCard({ order, onPrint }: { order: Order; onPrint: (id: string) => 
       key={`${order.id}-${order.status}`}
       data-testid={`queue-${order.no}`}
       data-status={order.status}
-      className={cn(
-        "relative overflow-hidden rounded-2xl border-2 bg-card py-4 pr-4 pl-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
-        printed ? "border-info/50" : "border-primary/60",
-        fresh && "animate-flash",
-      )}
+      className={cn("rounded-xl border bg-card p-4", printed ? "border-info/40" : "border-border", fresh && "animate-flash")}
     >
-      <span className={cn("absolute inset-y-0 left-0 w-2.5", STATUS_STYLE[order.status].bar)} />
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="tnum text-base font-extrabold text-body">#{slipNo(order.no)}</span>
-        {isNew && (
-          <span className="animate-pulse-dot rounded-md bg-primary px-2 py-0.5 text-xs font-extrabold tracking-wide text-white">
-            {t("g.new")}
-          </span>
-        )}
-        <span className="tnum text-sm text-muted-foreground">{fmtTime(order.approvedAt)}</span>
+      <div className="flex items-center gap-2 text-sm">
+        <span className="tnum font-semibold">#{slipNo(order.no)}</span>
+        <span className="tnum text-muted-foreground">{fmtTime(order.approvedAt)}</span>
+        {isNew && <span className="animate-pulse-dot text-xs font-bold text-primary-strong">{t("g.new")}</span>}
         <StatusBadge status={order.status} className="ml-auto" />
       </div>
 
-      <p className="mt-2.5 text-2xl leading-tight font-extrabold break-words">{order.party}</p>
+      <p className="mt-1 text-xl leading-snug font-bold break-words">{order.party}</p>
 
       {showInput ? (
-        <div className="mt-3" data-testid="vehicle-entry">
-          <label htmlFor={`veh-${order.id}`} className="text-[15px] font-bold text-body">
+        <div className="mt-2.5" data-testid="vehicle-entry">
+          <label htmlFor={`veh-${order.id}`} className="text-sm font-medium text-body">
             {t("g.vehicleEnter")}
           </label>
-          <div className="mt-1.5 flex gap-2">
+          <div className="mt-1 flex gap-2">
             <input
               id={`veh-${order.id}`}
               ref={inputRef}
@@ -206,15 +195,13 @@ function QueueCard({ order, onPrint }: { order: Order; onPrint: (id: string) => 
               autoComplete="off"
               spellCheck={false}
               maxLength={16}
-              className={cn(
-                inputClass,
-                "h-14 flex-1 border-2 border-ink/70 font-mono text-xl font-bold tracking-wider placeholder:font-mono placeholder:text-base placeholder:font-normal placeholder:tracking-normal",
-              )}
+              className={cn(inputClass, "h-12 flex-1 font-mono text-lg font-semibold tracking-wider placeholder:font-mono placeholder:text-[15px] placeholder:font-normal placeholder:tracking-normal")}
             />
             {editing && (
               <Button
                 variant="outline"
-                size="xl"
+                size="lg"
+                className="h-12"
                 aria-label={t("g.vehicleCancel")}
                 onClick={() => {
                   setEditing(false);
@@ -227,15 +214,14 @@ function QueueCard({ order, onPrint }: { order: Order; onPrint: (id: string) => 
             )}
           </div>
           {bad && (
-            <p id={`veh-err-${order.id}`} role="alert" className="mt-1.5 text-sm font-semibold text-danger-strong">
+            <p id={`veh-err-${order.id}`} role="alert" className="mt-1.5 text-sm font-medium text-danger-strong">
               {t("g.vehicleBad")}
             </p>
           )}
         </div>
       ) : (
-        <div className="mt-3 flex items-center gap-3">
-          <span className="text-sm font-semibold text-muted-foreground">{t("form.vehicle")}</span>
-          <VehiclePlate className="text-lg">{order.vehicle}</VehiclePlate>
+        <div className="mt-2 flex items-center gap-2">
+          <VehiclePlate className="text-base">{order.vehicle}</VehiclePlate>
           <button
             type="button"
             onClick={() => {
@@ -244,34 +230,32 @@ function QueueCard({ order, onPrint }: { order: Order; onPrint: (id: string) => 
             }}
             aria-label={t("g.vehicleEdit")}
             title={t("g.vehicleEdit")}
-            className="grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <PencilSimpleIcon weight="bold" className="size-5" />
+            <PencilSimpleIcon weight="regular" className="size-[18px]" />
           </button>
         </div>
       )}
 
-      <div className="mt-4 rounded-xl bg-surface px-3.5 py-1">
-        <ItemLines items={order.items} size="xl" />
-      </div>
+      <ItemLines items={order.items} size="xl" className="mt-2 border-t border-border" />
 
       {/* One clear next step: Print first; after printing, Photo (optional) -> Material Out. */}
-      <div className="mt-4 flex flex-col gap-3">
+      <div className="mt-2 flex flex-col gap-2.5">
         {printed ? (
           <>
             <PhotoProof order={order} />
-            <Button size="xl" variant="success" className="h-16 w-full text-xl" onClick={out} data-testid="material-out">
-              <TruckIcon weight="fill" className="size-6" />
+            <Button size="xl" variant="success" className="w-full text-[17px]" onClick={out} data-testid="material-out">
+              <TruckIcon weight="fill" className="size-5" />
               {t("g.out")}
             </Button>
-            <Button variant="outline" className="h-11 self-center px-5" onClick={print} data-testid="reprint">
-              <PrinterIcon weight="bold" className="size-4" />
+            <Button variant="ghost" size="sm" className="self-center text-muted-foreground" onClick={print} data-testid="reprint">
+              <PrinterIcon weight="regular" className="size-4" />
               {t("g.reprint")}
             </Button>
           </>
         ) : (
-          <Button size="xl" className="h-16 w-full text-xl" onClick={print} data-testid="print-slip">
-            <PrinterIcon weight="fill" className="size-6" />
+          <Button size="xl" className="w-full text-[17px]" onClick={print} data-testid="print-slip">
+            <PrinterIcon weight="fill" className="size-5" />
             {t("g.print")}
           </Button>
         )}
@@ -287,14 +271,12 @@ function SoundButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
       type="button"
       onClick={onToggle}
       aria-pressed={on}
+      aria-label={t("g.sound")}
+      title={t("g.sound")}
       data-testid="sound-toggle"
-      className="flex w-[4.5rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-input bg-card px-1 text-center text-[11.5px] leading-tight font-semibold hover:bg-surface md:w-28 md:flex-row md:gap-2 md:text-sm"
+      className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-body hover:bg-muted"
     >
-      {on ? (
-        <SpeakerHighIcon weight="fill" className="size-5 text-primary" />
-      ) : (
-        <SpeakerSlashIcon weight="fill" className="size-5 text-muted-foreground" />
-      )}
+      {on ? <SpeakerHighIcon weight="fill" className="size-[18px] text-primary" /> : <SpeakerSlashIcon weight="fill" className="size-[18px] text-muted-foreground" />}
       {t("g.sound")}
     </button>
   );
@@ -329,49 +311,55 @@ export function GodownQueue({ orders }: { orders: Order[] }) {
   }, [orders]);
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4">
-      <div className="flex gap-2" data-testid="godown-stats">
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
-          <Stat label={t("g.statPending")} value={queue.length} Icon={ClockIcon} {...STAT_TONES.waiting} testId="stat-pending" />
-          <Stat label={t("g.statDone")} value={done.length} Icon={CheckCircleIcon} {...STAT_TONES.done} testId="stat-done" />
-        </div>
+    <div className={cn("mx-auto flex w-full flex-col gap-3", queue.length > 1 ? "max-w-4xl" : "max-w-xl")}>
+      <div className="flex items-center justify-between gap-3" data-testid="godown-stats">
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-4 text-sm text-muted-foreground">
+          <span data-testid="stat-pending">
+            <b className="tnum mr-1 text-xl font-bold text-primary-strong">{queue.length}</b>
+            {t("g.statPending")}
+          </span>
+          <span data-testid="stat-done">
+            <b className="tnum mr-1 text-xl font-bold text-success-strong">{done.length}</b>
+            {t("g.statDone")}
+          </span>
+        </p>
         <SoundButton on={soundOn} onToggle={() => setSoundOn((s) => !s)} />
       </div>
-      {soundOn && !audioReady && <p className="-mt-2 text-right text-xs text-muted-foreground">{t("g.soundTap")}</p>}
+      {soundOn && !audioReady && <p className="-mt-1 text-right text-xs text-muted-foreground">{t("g.soundTap")}</p>}
 
       {queue.length === 0 ? (
-        <Card className="grid place-items-center gap-2 px-6 py-14 text-center">
-          <CheckCircleIcon weight="fill" className="size-14 text-success" />
-          <p className="text-xl font-extrabold">{t("g.emptyTitle")}</p>
+        <Card className="grid place-items-center gap-2 px-6 py-12 text-center">
+          <CheckCircleIcon weight="fill" className="size-10 text-success" />
+          <p className="text-lg font-semibold">{t("g.emptyTitle")}</p>
           <p className="max-w-xs text-[15px] text-muted-foreground">{t("g.emptySub")}</p>
         </Card>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="grid items-start gap-3 md:grid-cols-2">
           {queue.map((o) => (
             <QueueCard key={o.id} order={o} onPrint={setPrinting} />
           ))}
         </ul>
       )}
 
-      <section className="mt-1" data-testid="dispatched-today">
+      <section data-testid="dispatched-today">
         <button
           type="button"
           onClick={() => setShowDone((s) => !s)}
           aria-expanded={showDone}
           aria-controls="dispatched-list"
-          className="flex h-12 w-full items-center gap-2 rounded-xl border border-border bg-card px-4 text-left text-[15px] font-bold hover:bg-surface"
+          className="flex h-11 w-full items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-left text-sm font-semibold hover:bg-surface"
         >
-          <CheckCircleIcon weight="fill" className="size-5 text-success" />
+          <CheckCircleIcon weight="fill" className="size-4 text-success" />
           <span className="min-w-0 flex-1 truncate">{t("g.recent")}</span>
-          <span className="tnum rounded-full bg-success-soft px-2.5 text-sm leading-6 text-success-strong">{done.length}</span>
+          <span className="tnum rounded-full bg-success-soft px-2 text-xs leading-5 font-semibold text-success-strong">{done.length}</span>
           <CaretDownIcon weight="bold" className={cn("size-4 text-muted-foreground transition-transform", showDone && "rotate-180")} />
         </button>
         {showDone && (
           <ul id="dispatched-list" className="mt-2 flex flex-col gap-2">
             {done.length === 0 && <li className="px-2 py-3 text-center text-[15px] text-muted-foreground">{t("log.empty")}</li>}
             {done.map((o) => (
-              <li key={o.id} className="flex items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3 text-[15px]">
-                <PhotoThumb src={o.photo} title={`${slipNo(o.no)} · ${o.vehicle}`} className="size-11" />
+              <li key={o.id} className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-[14.5px]">
+                <PhotoThumb src={o.photo} title={`${slipNo(o.no)} · ${o.vehicle}`} className="size-10" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">
                     <span className="tnum font-bold">{slipNo(o.no)}</span> · {o.party}

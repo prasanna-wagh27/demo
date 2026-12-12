@@ -2,6 +2,7 @@ import { PaperPlaneTiltIcon, TrayIcon, XIcon } from "@phosphor-icons/react";
 import { type FormEvent, useMemo, useRef, useState } from "react";
 import { OfficeOrderCard } from "@/components/order-card";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/segmented";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, inputClass, Select } from "@/components/ui/field";
 import { type ModeChoice, ModeChips } from "@/components/pay";
@@ -115,7 +116,7 @@ function ItemRow({
           <Select
             aria-label={`${t("form.material")} ${n}`}
             value={row.material}
-            className="h-11 pr-8 pl-3 text-[15px] font-semibold"
+            className="h-11 pr-7 pl-3 text-[14.5px] font-medium"
             onChange={(e) => {
               const m = e.target.value as MaterialKey;
               onChange({ material: m, unit: unitOf(m), rate: priceOf(m, unitOf(m)) });
@@ -128,7 +129,7 @@ function ItemRow({
             ))}
           </Select>
         </div>
-        <div className="relative w-[7.75rem] shrink-0">
+        <div className="relative w-[7rem] shrink-0">
           <input
             aria-label={`${t("form.qty")} ${n}`}
             value={row.qty}
@@ -138,7 +139,7 @@ function ItemRow({
             inputMode="decimal"
             autoComplete="off"
             maxLength={9}
-            className={cn(inputClass, "tnum h-11 px-3 text-[15px] font-bold", units.length > 1 ? "pr-[3.9rem]" : "pr-[3.8rem]")}
+            className={cn(inputClass, "tnum h-11 px-3 text-[15px] font-semibold", units.length > 1 ? "pr-[3.9rem]" : "pr-[3.8rem]")}
           />
           {units.length > 1 ? (
             <select
@@ -164,7 +165,7 @@ function ItemRow({
           onClick={onRemove}
           disabled={total < 2}
           aria-label={t("form.removeItem", { n })}
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-danger-soft hover:text-danger-strong disabled:invisible"
+          className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-danger-soft hover:text-danger-strong disabled:hidden"
         >
           <XIcon weight="bold" className="size-4" />
         </button>
@@ -174,7 +175,7 @@ function ItemRow({
           {t("err.qty")}
         </p>
       )}
-      <div className="flex items-center gap-2 pr-11 pl-0.5 text-[13.5px] text-muted-foreground">
+      <div className="flex items-center gap-2 pl-0.5 text-[13.5px] text-muted-foreground">
         <span>{t("form.rate")}</span>
         <span className="relative">
           <span aria-hidden className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 font-bold">₹</span>
@@ -365,7 +366,7 @@ function OrderForm() {
         <div className="flex flex-col gap-3 rounded-xl bg-surface p-3.5">
           <div className="flex items-baseline justify-between gap-3">
             <p className="text-[15px] font-semibold text-body">{t("form.total")}</p>
-            <p data-testid="order-total" className="tnum text-2xl font-extrabold tracking-[-0.02em]">
+            <p data-testid="order-total" className="tnum text-xl font-bold">
               {billOk ? fmtMoney(total) : "–"}
             </p>
           </div>
@@ -434,34 +435,17 @@ export function OfficeOrders({ orders }: { orders: Order[] }) {
       <OrderForm />
       <section aria-labelledby="live-title" className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 id="live-title" className="flex items-center gap-2 text-lg font-bold tracking-[-0.01em]">
+          <h2 id="live-title" className="flex items-center gap-2 text-base font-semibold">
             <span className="size-2.5 animate-pulse-dot rounded-full bg-success" />
             {t("live.title")}
           </h2>
-          <div role="group" aria-label={t("live.filter")} className="flex flex-wrap gap-1.5">
-            {FILTERS.map((f) => {
-              const active = filter === f.id;
-              const n = orders.filter(MATCH[f.id]).length;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  data-testid={`filter-${f.id}`}
-                  aria-pressed={active}
-                  onClick={() => setFilter(f.id)}
-                  className={cn(
-                    "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors",
-                    active
-                      ? "border-ink bg-ink text-white"
-                      : "border-input bg-card text-body hover:bg-surface",
-                  )}
-                >
-                  {t(f.key)}
-                  <span className={cn("tnum text-xs font-semibold", active ? "text-white/70" : "text-muted-foreground")}>{n}</span>
-                </button>
-              );
-            })}
-          </div>
+          <Segmented
+            value={filter}
+            onChange={setFilter}
+            label={t("live.filter")}
+            testPrefix="filter"
+            items={FILTERS.map((f) => ({ id: f.id, label: t(f.key), count: orders.filter(MATCH[f.id]).length }))}
+          />
         </div>
         {shown.length === 0 ? (
           <Card className="grid place-items-center gap-2 px-6 py-14 text-center">

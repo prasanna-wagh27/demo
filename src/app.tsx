@@ -2,7 +2,7 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { ConfirmModal } from "@/components/confirm";
 import { ConnectDialog } from "@/components/connect-dialog";
-import { Header } from "@/components/header";
+import { Header, SyncButton } from "@/components/header";
 import { MenuDrawer, Sidebar, type View } from "@/components/sidebar";
 import { SummaryStrip } from "@/components/summary";
 import { STORE } from "@/lib/config";
@@ -53,7 +53,7 @@ function Shell() {
 
   const office = (
     <>
-      <h1 className="text-[22px] leading-tight font-extrabold tracking-[-0.02em] md:text-2xl">{title}</h1>
+      <h1 className="text-xl leading-tight font-semibold md:text-[22px]">{title}</h1>
       {(view === "orders" || view === "log") && <SummaryStrip summary={summary} />}
       <div>
         {view === "dash" && (
@@ -85,13 +85,14 @@ function Shell() {
           </div>
         </main>
       </div>
-      {isOffice && <MenuDrawer open={menu} onOpenChange={setMenu} view={view} onChange={setView} counts={counts} />}
-      <footer className="no-print border-t border-border bg-card px-4 py-2 pb-[calc(8px+env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex max-w-[1240px] justify-end md:px-8">
+      {isOffice && <MenuDrawer open={menu} onOpenChange={setMenu} view={view} onChange={setView} counts={counts} onConnect={() => setConnect(true)} />}
+      <footer className="no-print border-t border-border bg-card px-3 py-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]">
+        <div className="mx-auto flex max-w-[1240px] items-center justify-between md:justify-end md:px-8">
+          <SyncButton onClick={() => setConnect(true)} className="h-8 border-transparent bg-transparent px-2 text-[13px] text-muted-foreground hover:text-foreground md:hidden" />
           <button
             type="button"
             onClick={() => setReset(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <ArrowCounterClockwiseIcon weight="bold" className="size-4" />
             {t("foot.reset")}

@@ -1,5 +1,6 @@
 import { ArrowRightIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
+import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DayStat, salesStats } from "@/lib/books";
@@ -21,14 +22,14 @@ type Range = 7 | 30;
 function Kpi({ label, value, sub, testId, onClick }: { label: string; value: string; sub?: string | undefined; testId: string; onClick?: (() => void) | undefined }) {
   const body = (
     <>
-      <p className="line-clamp-2 text-[12.5px] leading-tight font-semibold text-muted-foreground md:text-sm">{label}</p>
-      <p data-testid={testId} className="mt-1 text-[24px] leading-none font-extrabold tracking-[-0.02em] md:text-[30px]">
+      <p className="line-clamp-2 text-[13px] leading-tight font-medium text-muted-foreground">{label}</p>
+      <p data-testid={testId} className="mt-1 text-2xl leading-none font-bold md:text-[28px]">
         {value}
       </p>
       {sub && <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{sub}</p>}
     </>
   );
-  const cls = "min-w-0 rounded-xl border border-border bg-card px-3.5 py-3 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] md:px-4 md:py-3.5";
+  const cls = "min-w-0 rounded-xl border border-border bg-card px-3.5 py-3 text-left md:px-4";
   return onClick ? (
     <button type="button" onClick={onClick} className={cn(cls, "hover:bg-surface focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none")}>
       {body}
@@ -43,7 +44,8 @@ function niceMax(v: number): number {
   if (v <= 0) return 100_00;
   const pow = 10 ** Math.floor(Math.log10(v));
   const f = v / pow;
-  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pow;
+  const step = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((x) => f <= x) ?? 10;
+  return step * pow;
 }
 
 function Swatch({ className }: { className: string }) {
@@ -69,7 +71,7 @@ function SalesChart({ days }: { days: DayStat[] }) {
         <p className="text-[15px] font-bold">{fmtDay(shown.start, lang)}</p>
         <p className="tnum text-[15px]">
           <span className="text-muted-foreground">{t("dash.tipSales")} </span>
-          <span className="font-extrabold">{fmtMoney(shown.sales)}</span>
+          <span className="font-bold">{fmtMoney(shown.sales)}</span>
           <span className="text-muted-foreground"> · {shown.orders === 1 ? t("dash.order1") : t("dash.orderN", { n: shown.orders })}</span>
         </p>
         <p className="tnum flex items-center gap-1.5 text-[15px]">
@@ -84,7 +86,7 @@ function SalesChart({ days }: { days: DayStat[] }) {
         </p>
       </div>
 
-      <div className={cn("relative h-52 md:h-60", lang === "mr" ? "pl-[4.5rem]" : "pl-12")}>
+      <div className={cn("relative h-48 md:h-52", lang === "mr" ? "pl-[4.5rem]" : "pl-12")}>
         <div className="pointer-events-none absolute inset-y-0 right-0 left-0" aria-hidden>
           {ticks.map((v, i) => (
             <div key={v} className="absolute inset-x-0 flex items-center gap-2" style={{ top: `${(i / 2) * 100}%`, translate: i === 2 ? "0 -100%" : i === 1 ? "0 -50%" : "0 0" }}>
@@ -216,23 +218,18 @@ export function Dashboard({ now, onOpenParty, onViewParties }: { now: number; on
         />
       </section>
 
-      <div role="group" aria-label={t("dash.range")} className="flex items-center gap-1.5">
-        {([7, 30] as const).map((r) => (
-          <button
-            key={r}
-            type="button"
-            data-testid={`range-${r}`}
-            aria-pressed={range === r}
-            onClick={() => setRange(r)}
-            className={cn(
-              "inline-flex h-9 items-center rounded-full border px-4 text-sm font-bold transition-colors",
-              range === r ? "border-ink bg-ink text-white" : "border-input bg-card text-body hover:bg-surface",
-            )}
-          >
-            {t(r === 7 ? "dash.range7" : "dash.range30")}
-          </button>
-        ))}
-        <span className="tnum ml-auto text-sm text-muted-foreground">
+      <div className="flex items-center justify-between gap-3">
+        <Segmented
+          value={String(range) as "7" | "30"}
+          onChange={(v) => setRange(v === "7" ? 7 : 30)}
+          label={t("dash.range")}
+          testPrefix="range"
+          items={[
+            { id: "7", label: t("dash.range7") },
+            { id: "30", label: t("dash.range30") },
+          ]}
+        />
+        <span className="tnum text-right text-sm text-muted-foreground">
           {t("dash.tipSales")} <span className="font-bold text-foreground">{fmtMoney(stats.sales)}</span> · {orders(stats.orders)}
         </span>
       </div>
@@ -281,7 +278,7 @@ export function Dashboard({ now, onOpenParty, onViewParties }: { now: number; on
                       <span className="block truncate text-[15px] font-bold">{b.party.name}</span>
                       {b.overLimit && <span className="text-[13px] font-semibold text-danger-strong">{t("par.over")}</span>}
                     </span>
-                    <span className="tnum shrink-0 text-[15px] font-extrabold">{fmtMoney(b.outstanding)}</span>
+                    <span className="tnum shrink-0 text-[15px] font-semibold">{fmtMoney(b.outstanding)}</span>
                   </button>
                 </li>
               ))}
@@ -327,7 +324,7 @@ export function Dashboard({ now, onOpenParty, onViewParties }: { now: number; on
                 </tr>
               ))}
             </tbody>
-            <tfoot className="sticky bottom-0 border-t-2 border-border bg-card font-extrabold">
+            <tfoot className="sticky bottom-0 border-t-2 border-border bg-card font-bold">
               <tr data-testid="day-total">
                 <td className="px-3 py-3 sm:px-4">{t("dash.total")}</td>
                 <td className="tnum px-2 py-3 text-right sm:px-3">{stats.orders}</td>

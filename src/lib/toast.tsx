@@ -15,7 +15,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (message: string, action?: ToastItem["action"]) => {
       const id = next.current++;
-      setItems((l) => [...l.slice(-2), { id, message, action }]);
+      setItems([{ id, message, action }]); // one at a time: a pile of toasts only covers the work
       setTimeout(() => dismiss(id), action ? 6000 : 3500);
     },
     [dismiss],
@@ -25,12 +25,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 px-4 pb-[calc(16px+env(safe-area-inset-bottom))]"
+        className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 px-4 pb-[calc(12px+env(safe-area-inset-bottom))]"
       >
         {items.map((it) => (
           <div
             key={it.id}
-            className="animate-toast-in pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-ink py-3 pr-3 pl-4 text-[15px] font-medium text-white shadow-lg"
+            className="animate-toast-in pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-lg bg-ink py-2.5 pr-2.5 pl-3.5 text-sm font-medium text-white shadow-lg"
           >
             <span className="min-w-0 flex-1">{it.message}</span>
             {it.action && (
@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   it.action?.run();
                   dismiss(it.id);
                 }}
-                className="h-10 shrink-0 rounded-xl bg-white/15 px-3.5 text-sm font-bold text-white hover:bg-white/25"
+                className="h-8 shrink-0 rounded-md bg-white/15 px-3 text-[13px] font-semibold text-white hover:bg-white/25"
               >
                 {it.action.label}
               </button>

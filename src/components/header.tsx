@@ -5,14 +5,15 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { LogoGlyph } from "./logo";
 
-function RoleSwitch({ role, onRole, className }: { role: Role; onRole: (r: Role) => void; className?: string }) {
+/** Office / Godown. Icons only on phones so the header stays one row; labels from `sm` up. */
+function RoleSwitch({ role, onRole }: { role: Role; onRole: (r: Role) => void }) {
   const { t } = useI18n();
   const items: { id: Role; Icon: typeof BuildingsIcon }[] = [
     { id: "office", Icon: BuildingsIcon },
     { id: "godown", Icon: WarehouseIcon },
   ];
   return (
-    <div role="group" aria-label={t("role.switch")} className={cn("flex gap-1 rounded-2xl bg-muted p-1", className)}>
+    <div role="group" aria-label={t("role.switch")} className="flex shrink-0 gap-0.5 rounded-lg bg-muted p-0.5">
       {items.map(({ id, Icon }) => {
         const active = role === id;
         return (
@@ -20,14 +21,15 @@ function RoleSwitch({ role, onRole, className }: { role: Role; onRole: (r: Role)
             key={id}
             type="button"
             aria-pressed={active}
+            aria-label={t(`role.${id}`)}
             onClick={() => onRole(id)}
             className={cn(
-              "flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-base font-bold transition-colors md:h-11 md:min-w-36",
-              active ? "bg-card text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-muted-foreground hover:text-foreground",
+              "flex h-9 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-semibold transition-colors sm:px-3.5",
+              active ? "bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.1)]" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <Icon weight={active ? "fill" : "regular"} className={cn("size-5", active && "text-primary")} />
-            {t(`role.${id}`)}
+            <Icon weight={active ? "fill" : "regular"} className={cn("size-[18px]", active && "text-primary")} />
+            <span className="hidden sm:inline">{t(`role.${id}`)}</span>
           </button>
         );
       })}
@@ -42,7 +44,7 @@ function LangToggle() {
     { id: "en", label: "EN" },
   ] as const;
   return (
-    <div role="group" aria-label={t("lang.label")} className="flex gap-0.5 rounded-xl bg-muted p-1">
+    <div role="group" aria-label={t("lang.label")} className="flex shrink-0 gap-0.5 rounded-lg bg-muted p-0.5">
       {opts.map((o) => (
         <button
           key={o.id}
@@ -51,7 +53,7 @@ function LangToggle() {
           aria-pressed={lang === o.id}
           onClick={() => setLang(o.id)}
           className={cn(
-            "h-10 min-w-11 rounded-lg px-3 text-[15px] font-bold transition-colors",
+            "h-9 min-w-9 rounded-md px-2.5 text-sm font-semibold transition-colors",
             lang === o.id ? "bg-ink text-white" : "text-body hover:bg-card",
           )}
         >
@@ -62,7 +64,8 @@ function LangToggle() {
   );
 }
 
-export function SyncButton({ onClick }: { onClick: () => void }) {
+/** Connection status + "Connect phone". `compact` drops the label; the status dot stays. */
+export function SyncButton({ onClick, className }: { onClick: () => void; className?: string }) {
   const { t } = useI18n();
   const { room, conn } = useSyncStatus();
   const ok = conn === "local" || conn === "online";
@@ -80,14 +83,11 @@ export function SyncButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       aria-label={`${label}. ${t("conn.button")}`}
       title={label}
-      className="flex h-11 items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap hover:bg-surface"
+      className={cn("flex h-9 items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm font-medium whitespace-nowrap hover:bg-surface", className)}
     >
-      <span
-        data-testid="sync-dot"
-        className={cn("size-2 shrink-0 rounded-full", ok ? "animate-pulse-dot bg-success" : "bg-warning")}
-      />
-      <DevicesIcon weight="duotone" className="size-5 text-primary" />
-      <span className="hidden sm:inline">{t("conn.button")}</span>
+      <span data-testid="sync-dot" className={cn("size-2 shrink-0 rounded-full", ok ? "animate-pulse-dot bg-success" : "bg-warning")} />
+      <DevicesIcon weight="regular" className="size-[18px] text-body" />
+      {t("conn.button")}
     </button>
   );
 }
@@ -101,40 +101,31 @@ export function Header({
   role: Role;
   onRole: (r: Role) => void;
   onConnect: () => void;
-  /** Office only, phones only: opens the navigation drawer. */
+  /** Office on phones only: opens the navigation drawer. */
   onMenu?: (() => void) | undefined;
 }) {
   const { lang, t } = useI18n();
   return (
-    <header className="no-print sticky top-0 z-30 bg-card pt-[env(safe-area-inset-top)] shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
-      <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-2 px-4 md:px-8">
+    <header className="no-print sticky top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-2 px-3 md:px-8">
+        {onMenu && (
+          <button
+            type="button"
+            data-testid="menu-button"
+            onClick={onMenu}
+            aria-label={t("nav.menu")}
+            className="-ml-1 grid size-10 shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted md:hidden"
+          >
+            <ListIcon weight="bold" className="size-6" />
+          </button>
+        )}
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          {onMenu && (
-            <button
-              type="button"
-              data-testid="menu-button"
-              onClick={onMenu}
-              aria-label={t("nav.menu")}
-              className="-ml-2 grid size-11 shrink-0 place-items-center rounded-xl text-foreground hover:bg-muted md:hidden"
-            >
-              <ListIcon weight="bold" className="size-6" />
-            </button>
-          )}
-          <LogoGlyph className="size-9 shrink-0" />
-          <div className="min-w-0">
-            <p className="line-clamp-2 text-[15px] leading-tight font-bold tracking-[-0.01em] md:truncate md:text-lg">
-              {STORE[lang]}
-            </p>
-          </div>
+          <LogoGlyph className="size-8 shrink-0" />
+          <p className="line-clamp-2 min-w-0 text-[13px] leading-tight font-semibold sm:text-[15px] md:truncate">{STORE[lang]}</p>
         </div>
-        <RoleSwitch role={role} onRole={onRole} className="hidden md:flex" />
-        <div className="flex flex-1 items-center justify-end gap-2">
-          <SyncButton onClick={onConnect} />
-          <LangToggle />
-        </div>
-      </div>
-      <div className="px-4 pb-3 md:hidden">
         <RoleSwitch role={role} onRole={onRole} />
+        <SyncButton onClick={onConnect} className="hidden md:flex" />
+        <LangToggle />
       </div>
     </header>
   );

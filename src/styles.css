@@ -125,22 +125,17 @@
   animation: pulse-dot 1.4s ease-in-out infinite;
 }
 
-/* New / just-changed order: orange ring that fades out. */
+/* New / just-changed order: a soft tint that fades, never a glow. */
 @keyframes flash-ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(247, 107, 21, 0.55);
     background-color: #fff4e8;
   }
-  70% {
-    box-shadow: 0 0 0 10px rgba(247, 107, 21, 0);
-  }
   100% {
-    box-shadow: 0 0 0 0 rgba(247, 107, 21, 0);
     background-color: #ffffff;
   }
 }
 .animate-flash {
-  animation: flash-ring 1.4s ease-out 3;
+  animation: flash-ring 2.4s ease-out 1;
 }
 @keyframes flash-green {
   0% {

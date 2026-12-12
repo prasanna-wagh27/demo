@@ -114,7 +114,7 @@ export function ConnectDialog({ open, onOpenChange }: { open: boolean; onOpenCha
           {room ? (
             <>
               <p className="text-sm font-semibold text-muted-foreground">{t("conn.room")}</p>
-              <p className="font-mono text-2xl font-extrabold tracking-[0.18em]" data-testid="room-code">
+              <p className="font-mono text-2xl font-bold tracking-[0.18em]" data-testid="room-code">
                 {room}
               </p>
               <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-body" data-testid="conn-status">

@@ -156,7 +156,7 @@ export const en = {
   "pay.upi": "UPI",
   "pay.cash": "Cash",
   "pay.cheque": "Cheque",
-  "pay.bank": "Bank transfer",
+  "pay.bank": "Bank",
   "pay.credit": "Credit",
   "ps.paid": "Paid",
   "ps.partial": "Part paid",
@@ -225,8 +225,6 @@ export const en = {
   "par.received": "Received",
   "par.lastPaid": "Last payment {when}",
   "par.neverPaid": "No payment yet",
-  "par.oldest": "Oldest due {n} days",
-  "par.oldestToday": "Oldest due is today",
   "par.limit": "Limit {amt}",
   "par.over": "Over limit",
   "par.empty": "No parties match",
@@ -274,6 +272,20 @@ export const en = {
   "toast.partySaved": "{name} saved",
 
   "nav.menu": "Menu",
+
+  "par.allClear": "Nothing to collect",
+  "par.colParty": "Party",
+  "par.colLast": "Last payment",
+  "par.colOldest": "Oldest due",
+  "par.colBal": "To collect",
+  "par.paid": "Paid",
+  "par.usedPct": "{pct}% of limit used",
+  "par.more": "More",
+
+  "par.today": "Today",
+  "par.days": "{n} days",
+
+  "par.late": "{n} days overdue",
 
   "unit.bag": "Bag",
   "unit.bags": "Bags",
@@ -452,7 +464,7 @@ export const mr: Record<Key, string> = {
   "pay.upi": "यूपीआय",
   "pay.cash": "रोख",
   "pay.cheque": "चेक",
-  "pay.bank": "बँक ट्रान्सफर",
+  "pay.bank": "बँक",
   "pay.credit": "उधार",
   "ps.paid": "पूर्ण जमा",
   "ps.partial": "अर्धवट जमा",
@@ -511,7 +523,7 @@ export const mr: Record<Key, string> = {
   "par.fAll": "सर्व",
   "par.fDues": "बाकी आहे",
   "par.fClear": "बाकी नाही",
-  "par.fOver": "मर्यादा ओलांडली",
+  "par.fOver": "मर्यादा पार",
   "par.toCollect": "वसूल करायचे",
   "par.dueParties": "बाकी असलेल्या पार्टी",
   "par.overParties": "मर्यादा ओलांडलेल्या",
@@ -521,8 +533,6 @@ export const mr: Record<Key, string> = {
   "par.received": "मिळाले",
   "par.lastPaid": "शेवटचे पेमेंट {when}",
   "par.neverPaid": "अजून पेमेंट नाही",
-  "par.oldest": "सर्वात जुनी बाकी {n} दिवस",
-  "par.oldestToday": "सर्वात जुनी बाकी आजची",
   "par.limit": "मर्यादा {amt}",
   "par.over": "मर्यादा ओलांडली",
   "par.empty": "एकही पार्टी जुळली नाही",
@@ -570,6 +580,20 @@ export const mr: Record<Key, string> = {
   "toast.partySaved": "{name} सेव्ह झाली",
 
   "nav.menu": "मेनू",
+
+  "par.allClear": "वसूल करायचे काही नाही",
+  "par.colParty": "पार्टी",
+  "par.colLast": "शेवटचे पेमेंट",
+  "par.colOldest": "सर्वात जुनी बाकी",
+  "par.colBal": "बाकी",
+  "par.paid": "पूर्ण जमा",
+  "par.usedPct": "मर्यादेपैकी {pct}% वापरली",
+  "par.more": "अधिक",
+
+  "par.today": "आज",
+  "par.days": "{n} दिवस",
+
+  "par.late": "{n} दिवस थकीत",
 
   "unit.bag": "बॅग",
   "unit.bags": "बॅग",

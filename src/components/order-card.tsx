@@ -14,7 +14,7 @@ import { ItemLines } from "./item-lines";
 import { PayBadge } from "./pay";
 import { PaymentModal } from "./payment-modal";
 import { PhotoThumb } from "./photo";
-import { STATUS_STYLE, StatusBadge, VehiclePlate } from "./status";
+import { StatusBadge, VehiclePlate } from "./status";
 import { Button } from "./ui/button";
 
 const FRESH_MS = 6000;
@@ -47,33 +47,29 @@ export function OfficeOrderCard({ order }: { order: Order }) {
       data-testid={`order-${order.no}`}
       data-status={order.status}
       className={cn(
-        "relative overflow-hidden rounded-2xl border border-border bg-card py-3.5 pr-4 pl-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
+        "rounded-xl border border-border bg-card p-4",
         flash,
         order.status === "cancelled" && "opacity-70",
       )}
     >
-      <span className={cn("absolute inset-y-0 left-0 w-1.5", STATUS_STYLE[order.status].bar)} />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {/* Slip number plus the ONE latest timestamp for this order. */}
           <p className="tnum text-[13px] text-muted-foreground" data-testid="last-event">
-            <span className="font-bold">{slipNo(order.no)}</span> · {t(EVENT_LABEL[last.kind])}{" "}
-            <span className={cn("font-bold", EVENT_STYLE[last.kind])}>{fmtTime(last.at)}</span>
+            <span className="font-semibold text-foreground">{slipNo(order.no)}</span> · {t(EVENT_LABEL[last.kind])}{" "}
+            <span className={cn("font-semibold", EVENT_STYLE[last.kind])}>{fmtTime(last.at)}</span>
           </p>
-          <p className="text-[17px] leading-snug font-bold break-words">{order.party}</p>
+          <p className="text-[17px] leading-snug font-semibold break-words">{order.party}</p>
         </div>
         <StatusBadge status={order.status} />
       </div>
       <ItemLines items={order.items} muted={order.status === "cancelled"} className="mt-1.5" />
       {money && order.status !== "cancelled" && (
         <div data-testid="order-money" className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border pt-2.5">
-          <span className="tnum text-[19px] leading-none font-extrabold tracking-[-0.02em]">{fmtMoney(money.total)}</span>
+          <span className="tnum text-[17px] leading-none font-bold">{fmtMoney(money.total)}</span>
           <PayBadge book={money} />
           {money.due > 0 && (
-            <span className="tnum text-sm font-bold text-danger-strong">{t("o.dueLeft", { amt: fmtMoney(money.due) })}</span>
-          )}
-          {money.due > 0 && (
-            <Button variant="outline" size="sm" className="-mr-1 ml-auto h-9 shrink-0" data-testid="collect" onClick={() => setCollect(true)}>
+            <Button variant="outline" size="sm" className="ml-auto shrink-0" data-testid="collect" onClick={() => setCollect(true)}>
               <HandCoinsIcon weight="bold" />
               {t("o.collect")}
             </Button>
@@ -91,7 +87,7 @@ export function OfficeOrderCard({ order }: { order: Order }) {
           <Button
             variant="ghost"
             size="sm"
-            className="-mr-2 ml-auto h-9 shrink-0 text-danger-strong hover:bg-danger-soft"
+            className="-mr-2 ml-auto shrink-0 text-danger-strong hover:bg-danger-soft"
             onClick={() => setConfirm(true)}
           >
             <XCircleIcon weight="bold" />

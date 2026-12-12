@@ -57,7 +57,7 @@ export function SlipModal({ orderId, onClose }: { orderId: string; onClose: () =
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button
                 variant="outline"
-                size="xl"
+                size="lg"
                 className="sm:flex-1"
                 onClick={(e) => {
                   // Keep this tap from reaching anything underneath (e.g. Material Out on the card).
@@ -78,7 +78,7 @@ export function SlipModal({ orderId, onClose }: { orderId: string; onClose: () =
       >
         {order && printable ? (
           <div className="flex flex-col gap-4">
-            <div className="grid place-items-center overflow-x-auto rounded-2xl bg-muted p-3 sm:p-4">
+            <div className="grid place-items-center overflow-x-auto rounded-xl bg-muted p-3">
               <div className="shadow-[0_2px_12px_rgba(0,0,0,0.18)]">
                 <Slip order={order} store={STORE} lang={lang} printedAt={opened.current.at} copyNo={opened.current.copy} />
               </div>
