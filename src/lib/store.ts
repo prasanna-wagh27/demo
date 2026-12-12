@@ -2,6 +2,8 @@
  * Pure dispatch logic: no DOM, no I/O. Shared by the browser and the optional sync worker,
  * so both always compute identical results for the same action.
  */
+import { MAX_PHOTO_CHARS, samplePhoto } from "./photo";
+
 export type Status = "pending" | "printed" | "dispatched" | "cancelled";
 export type Unit = "bag" | "brass" | "ton" | "kg" | "piece";
 
@@ -31,6 +33,7 @@ export interface Order {
   id: string;
   no: number;
   party: string;
+  /** Empty until someone types it: the office may leave it blank and the godown adds it at the gate. */
   vehicle: string;
   items: Item[];
   status: Status;
@@ -39,6 +42,8 @@ export interface Order {
   printCount: number;
   dispatchedAt?: number;
   cancelledAt?: number;
+  /** Loading proof: a small JPEG (or sample SVG) data URL, attached at the godown after printing. */
+  photo?: string;
   /** Last time anything on this order changed; used to flash fresh changes. */
   updatedAt: number;
 }
@@ -59,6 +64,8 @@ export interface ItemInput {
 
 export type Action =
   | { type: "approve"; id: string; at: number; party: string; vehicle: string; items: ItemInput[] }
+  | { type: "vehicle"; id: string; at: number; vehicle: string }
+  | { type: "photo"; id: string; at: number; photo: string | null }
   | { type: "print"; id: string; at: number }
   | { type: "dispatch"; id: string; at: number }
   | { type: "undo"; id: string; at: number }
@@ -69,6 +76,14 @@ export const MAX_ITEMS = 8;
 const MAX_ORDERS = 100;
 const MAX_QTY = 100_000;
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
+/** Only the newest orders keep their photo, so state can never grow without bound. */
+const MAX_PHOTOS = 12;
+const PHOTO_RE = /^data:image\/(?:jpeg|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** Accepts only a small base64 JPEG / SVG data URL. Anything else is dropped. */
+export function sanitizePhoto(raw: unknown): string | null {
+  return typeof raw === "string" && raw.length <= MAX_PHOTO_CHARS && PHOTO_RE.test(raw) ? raw : null;
+}
 
 export function unitOf(material: MaterialKey): Unit {
   return MATERIALS[material].unit;
@@ -151,6 +166,7 @@ export function initialState(now: number): DemoState {
         printedAt: ago(now, 55),
         printCount: 1,
         dispatchedAt: ago(now, 48),
+        photo: samplePhoto("MH-13-CX-2290", "#d8b56a"),
         updatedAt: ago(now, 48),
       },
       {
@@ -165,6 +181,7 @@ export function initialState(now: number): DemoState {
         printedAt: ago(now, 110),
         printCount: 1,
         dispatchedAt: ago(now, 101),
+        photo: samplePhoto("MH-12-KP-7731", "#7d8791"),
         updatedAt: ago(now, 101),
       },
     ],
@@ -183,15 +200,31 @@ function patch(state: DemoState, id: string, change: (o: Order) => Order | null)
   return touched ? { ...state, rev: state.rev + 1, orders } : state;
 }
 
+/** Keeps photos only on the newest MAX_PHOTOS orders that have one. */
+function trimPhotos(state: DemoState): DemoState {
+  let kept = 0;
+  let changed = false;
+  const orders = state.orders.map((o) => {
+    if (!o.photo) return o;
+    if (++kept <= MAX_PHOTOS) return o;
+    changed = true;
+    const { photo: _drop, ...rest } = o;
+    return rest;
+  });
+  return changed ? { ...state, orders } : state;
+}
+
 /** Applies one action. Invalid or out-of-order actions return the same state object (a no-op). */
 export function reduce(state: DemoState, action: Action): DemoState {
   const at = Number.isFinite(action.at) ? action.at : Date.now();
   switch (action.type) {
     case "approve": {
       const party = String(action.party ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-      const vehicle = normalizeVehicle(String(action.vehicle ?? ""));
+      const rawVehicle = String(action.vehicle ?? "").trim();
+      // Blank is allowed (the godown fills it in at the gate); a typed value must be a real plate.
+      const vehicle = rawVehicle ? normalizeVehicle(rawVehicle) : "";
       const items = sanitizeItems(action.items);
-      if (!party || !vehicle || !items) return state;
+      if (!party || vehicle === null || !items) return state;
       if (!ID_RE.test(String(action.id)) || state.orders.some((o) => o.id === action.id)) return state;
       const no = state.seq + 1;
       const order: Order = {
@@ -208,9 +241,35 @@ export function reduce(state: DemoState, action: Action): DemoState {
       const orders = [order, ...state.orders].sort((a, b) => b.no - a.no).slice(0, MAX_ORDERS);
       return { rev: state.rev + 1, seq: no, orders };
     }
+    case "vehicle": {
+      const vehicle = normalizeVehicle(String(action.vehicle ?? ""));
+      if (!vehicle) return state;
+      // The truck can still change until the load has left the gate.
+      return patch(state, action.id, (o) =>
+        (o.status === "pending" || o.status === "printed") && o.vehicle !== vehicle
+          ? { ...o, vehicle, updatedAt: at }
+          : null,
+      );
+    }
+    case "photo": {
+      const photo = action.photo === null ? null : sanitizePhoto(action.photo);
+      if (action.photo !== null && !photo) return state;
+      // Proof is taken while loading, i.e. after the slip is printed and before the load leaves.
+      const next = patch(state, action.id, (o) => {
+        if (o.status !== "printed") return null;
+        if (photo === null) {
+          if (!o.photo) return null;
+          const { photo: _gone, ...rest } = o;
+          return { ...rest, updatedAt: at };
+        }
+        return { ...o, photo, updatedAt: at };
+      });
+      return next === state ? state : trimPhotos(next);
+    }
     case "print":
       return patch(state, action.id, (o) =>
-        o.status === "pending" || o.status === "printed"
+        // A slip without a vehicle number is useless at the gate, so it cannot be printed yet.
+        (o.status === "pending" || o.status === "printed") && o.vehicle
           ? { ...o, status: "printed", printedAt: o.printedAt ?? at, printCount: o.printCount + 1, updatedAt: at }
           : null,
       );
@@ -256,8 +315,14 @@ function migrateOrder(raw: unknown): Order | null {
     items = [{ material, qty: o.qty, unit: material.startsWith("steel") ? "ton" : unitOf(material) }];
   }
   if (!items) return null;
-  const { material: _m, qty: _q, ...rest } = o as Record<string, unknown>;
-  return { ...(rest as unknown as Order), items, printCount: typeof o.printCount === "number" ? o.printCount : 0 };
+  const { material: _m, qty: _q, photo: rawPhoto, ...rest } = o as Record<string, unknown>;
+  const photo = sanitizePhoto(rawPhoto);
+  return {
+    ...(rest as unknown as Order),
+    items,
+    printCount: typeof o.printCount === "number" ? o.printCount : 0,
+    ...(photo ? { photo } : {}),
+  };
 }
 
 /** Parses untrusted state (localStorage / WebSocket / Durable Object storage), upgrading old shapes. */
@@ -280,6 +345,14 @@ export function isToday(ts: number, now: number): boolean {
 
 export function todaysOrders(state: DemoState, now: number): Order[] {
   return state.orders.filter((o) => isToday(o.approvedAt, now)).sort((a, b) => b.no - a.no);
+}
+
+/** The most recent thing that happened to an order, for one concise timestamp on cards. */
+export function latestEvent(o: Order): { kind: "approved" | "printed" | "dispatched" | "cancelled"; at: number } {
+  if (o.status === "dispatched" && o.dispatchedAt) return { kind: "dispatched", at: o.dispatchedAt };
+  if (o.status === "cancelled" && o.cancelledAt) return { kind: "cancelled", at: o.cancelledAt };
+  if (o.status === "printed" && o.printedAt) return { kind: "printed", at: o.printedAt };
+  return { kind: "approved", at: o.approvedAt };
 }
 
 export interface Summary {

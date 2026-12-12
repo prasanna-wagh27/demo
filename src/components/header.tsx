@@ -79,12 +79,15 @@ export function SyncButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label={`${label}. ${t("conn.button")}`}
-      className="flex h-11 items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm font-semibold hover:bg-surface"
+      title={label}
+      className="flex h-11 items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap hover:bg-surface"
     >
-      <span className={cn("size-2.5 shrink-0 rounded-full", ok ? "animate-pulse-dot bg-success" : "bg-warning")} />
-      <span className="hidden max-w-44 truncate lg:inline">{label}</span>
+      <span
+        data-testid="sync-dot"
+        className={cn("size-2 shrink-0 rounded-full", ok ? "animate-pulse-dot bg-success" : "bg-warning")}
+      />
       <DevicesIcon weight="duotone" className="size-5 text-primary" />
-      <span className="hidden xl:inline">{t("conn.button")}</span>
+      <span className="hidden sm:inline">{t("conn.button")}</span>
     </button>
   );
 }
@@ -98,15 +101,16 @@ export function Header({
   onRole: (r: Role) => void;
   onConnect: () => void;
 }) {
-  const { t, lang } = useI18n();
+  const { lang } = useI18n();
   return (
     <header className="no-print sticky top-0 z-30 bg-card pt-[env(safe-area-inset-top)] shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
       <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-2 px-4 md:px-8">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <LogoGlyph className="size-9 shrink-0" />
           <div className="min-w-0">
-            <p className="line-clamp-2 text-[15px] leading-tight font-bold tracking-[-0.01em] md:truncate md:text-lg">{STORE[lang]}</p>
-            <p className="hidden truncate text-xs leading-tight text-muted-foreground sm:block">{t("app.tag")}</p>
+            <p className="line-clamp-2 text-[15px] leading-tight font-bold tracking-[-0.01em] md:truncate md:text-lg">
+              {STORE[lang]}
+            </p>
           </div>
         </div>
         <RoleSwitch role={role} onRole={onRole} className="hidden md:flex" />

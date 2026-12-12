@@ -15,21 +15,32 @@ function roomLink(room: string) {
 }
 
 function Qr({ text }: { text: string }) {
+  const { t } = useI18n();
   const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    void import("qrcode").then(({ default: QR }) =>
-      QR.toDataURL(text, { margin: 1, width: 240, color: { dark: "#161616", light: "#ffffff" } }).then((d) => {
-        if (live) setUrl(d);
-      }),
-    );
+    setFailed(false);
+    // QR library is a lazy chunk; if it cannot load (flaky network) say so instead of spinning forever.
+    import("qrcode")
+      .then(({ default: QR }) =>
+        QR.toDataURL(text, { margin: 1, width: 240, color: { dark: "#161616", light: "#ffffff" } }),
+      )
+      .then((d) => live && setUrl(d))
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
   }, [text]);
   return (
-    <div className="grid size-[200px] place-items-center rounded-2xl border border-border bg-white p-2">
-      {url ? <img src={url} alt="QR" width={184} height={184} /> : <span className="size-6 animate-pulse-dot rounded-full bg-muted" />}
+    <div className="grid size-[200px] place-items-center rounded-2xl border border-border bg-white p-2 text-center">
+      {url ? (
+        <img src={url} alt="QR" width={184} height={184} data-testid="qr-image" />
+      ) : failed ? (
+        <span className="px-3 text-sm font-semibold text-muted-foreground">{t("conn.qrFail")}</span>
+      ) : (
+        <span className="size-6 animate-pulse-dot rounded-full bg-muted" />
+      )}
     </div>
   );
 }
@@ -38,10 +49,9 @@ function Qr({ text }: { text: string }) {
  * Optional cross-device sync: create a room link, scan it on a phone, phone becomes the Godown screen.
  *
  * Layout is deliberately identical before and after the room exists (same QR box, same code block,
- * same primary-button slot, secondary actions reserve their space). On a phone the sheet is anchored
- * to the bottom, so if the layout grew, the button under the user's finger would become another one
- * (Disconnect) and a double tap would tear the room down and close the dialog. Now a second tap on
- * the primary slot just hits "Copy link".
+ * same primary-button slot, secondary actions reserve their space), so the button under the user's
+ * finger never turns into another one (Disconnect) and a double tap on "Create link" just hits "Copy link".
+ * The dialog stays open through the whole flow and shows the QR and the copyable link once the room exists.
  */
 export function ConnectDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useI18n();
@@ -89,8 +99,9 @@ export function ConnectDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       title={t("conn.title")}
       description={t("conn.body")}
       closeLabel={t("slip.close")}
+      keepOnFocusLoss
     >
-      <div ref={panel} tabIndex={-1} className="flex flex-col items-center gap-4 pt-2 outline-none">
+      <div ref={panel} tabIndex={-1} className="flex flex-col items-center gap-4 pt-1 outline-none">
         {room ? (
           <Qr text={link} />
         ) : (

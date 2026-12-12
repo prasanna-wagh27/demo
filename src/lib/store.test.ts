@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { samplePhoto } from "./photo";
 import {
   type Action,
   initialState,
@@ -6,6 +7,7 @@ import {
   normalizeState,
   normalizeVehicle,
   parseQty,
+  latestEvent,
   reduce,
   summarize,
   todaysOrders,
@@ -184,5 +186,117 @@ describe("helpers", () => {
     expect(parseQty("1,5")).toBe(1.5);
     expect(parseQty("0")).toBeNull();
     expect(parseQty("abc")).toBeNull();
+  });
+});
+
+describe("optional vehicle number", () => {
+  const blank = () => reduce(initialState(NOW), approve({ vehicle: "" }));
+  it("approves an order with no vehicle yet", () => {
+    const s = blank();
+    expect(s.orders[0]).toMatchObject({ no: 105, vehicle: "", status: "pending" });
+    expect(reduce(initialState(NOW), approve({ vehicle: "   " })).orders[0]!.vehicle).toBe("");
+  });
+  it("still rejects a typed vehicle that is not a plate", () => {
+    const s0 = initialState(NOW);
+    expect(reduce(s0, approve({ vehicle: "hello" }))).toBe(s0);
+  });
+  it("the slip cannot be printed (or the load released) until a vehicle is entered", () => {
+    const s = blank();
+    expect(reduce(s, { type: "print", id: "order-aaa111", at: NOW })).toBe(s);
+    expect(reduce(s, { type: "dispatch", id: "order-aaa111", at: NOW })).toBe(s);
+  });
+  it("godown adds the vehicle, normalised, then the order prints and dispatches", () => {
+    let s = blank();
+    s = reduce(s, { type: "vehicle", id: "order-aaa111", at: NOW, vehicle: "mh 14 gh 8812" });
+    expect(s.orders[0]!.vehicle).toBe("MH-14-GH-8812");
+    s = reduce(s, { type: "print", id: "order-aaa111", at: NOW });
+    s = reduce(s, { type: "dispatch", id: "order-aaa111", at: NOW });
+    expect(s.orders[0]).toMatchObject({ status: "dispatched", vehicle: "MH-14-GH-8812" });
+  });
+  it("the vehicle can be changed while pending or printed, never blanked, never after dispatch", () => {
+    let s = reduce(initialState(NOW), approve());
+    s = reduce(s, { type: "print", id: "order-aaa111", at: NOW });
+    const changed = reduce(s, { type: "vehicle", id: "order-aaa111", at: NOW, vehicle: "MH-12-ZZ-9999" });
+    expect(changed.orders[0]!.vehicle).toBe("MH-12-ZZ-9999");
+    expect(reduce(s, { type: "vehicle", id: "order-aaa111", at: NOW, vehicle: "" })).toBe(s);
+    expect(reduce(s, { type: "vehicle", id: "order-aaa111", at: NOW, vehicle: "MH-13-AB-4521" })).toBe(s); // unchanged
+    const out = reduce(s, { type: "dispatch", id: "order-aaa111", at: NOW });
+    expect(reduce(out, { type: "vehicle", id: "order-aaa111", at: NOW, vehicle: "MH-12-ZZ-9999" })).toBe(out);
+  });
+});
+
+describe("dispatch photo proof", () => {
+  const printed = () => {
+    const s = reduce(initialState(NOW), approve());
+    return reduce(s, { type: "print", id: "order-aaa111", at: NOW });
+  };
+  const photo = samplePhoto("MH-13-AB-4521");
+
+  it("sample photo is a tiny valid SVG data URL", () => {
+    expect(photo.startsWith("data:image/svg+xml;base64,")).toBe(true);
+    expect(photo.length).toBeLessThan(6000);
+  });
+  it("attaches, replaces and removes a photo on a printed order", () => {
+    let s = printed();
+    s = reduce(s, { type: "photo", id: "order-aaa111", at: NOW, photo });
+    expect(s.orders[0]!.photo).toBe(photo);
+    s = reduce(s, { type: "photo", id: "order-aaa111", at: NOW, photo: null });
+    expect(s.orders[0]!.photo).toBeUndefined();
+    expect("photo" in s.orders[0]!).toBe(false);
+  });
+  it("needs a printed slip first, and is locked once dispatched", () => {
+    const pending = reduce(initialState(NOW), approve());
+    expect(reduce(pending, { type: "photo", id: "order-aaa111", at: NOW, photo })).toBe(pending);
+    let s = reduce(printed(), { type: "photo", id: "order-aaa111", at: NOW, photo });
+    s = reduce(s, { type: "dispatch", id: "order-aaa111", at: NOW });
+    expect(reduce(s, { type: "photo", id: "order-aaa111", at: NOW, photo: null })).toBe(s);
+    expect(s.orders[0]!.photo).toBe(photo);
+  });
+  it("rejects anything that is not a small base64 JPEG/SVG data URL", () => {
+    const s = printed();
+    for (const bad of [
+      "https://evil.example/x.jpg",
+      "data:text/html;base64,PHNjcmlwdD4=",
+      "data:image/png;base64,AAAA",
+      `data:image/jpeg;base64,${"A".repeat(70_000)}`,
+      "data:image/jpeg;base64,<script>",
+    ]) {
+      expect(reduce(s, { type: "photo", id: "order-aaa111", at: NOW, photo: bad })).toBe(s);
+    }
+    expect(reduce(s, { type: "photo", id: "order-aaa111", at: NOW, photo: 5 as never })).toBe(s);
+  });
+  it("keeps photos only on the 12 newest orders so state stays small", () => {
+    let s = initialState(NOW);
+    for (let i = 0; i < 14; i++) {
+      const id = `order-${String(i).padStart(6, "0")}`;
+      s = reduce(s, approve({ id }));
+      s = reduce(s, { type: "print", id, at: NOW });
+      s = reduce(s, { type: "photo", id, at: NOW, photo });
+    }
+    expect(s.orders.filter((o) => o.photo)).toHaveLength(12);
+    expect(s.orders[0]!.photo).toBe(photo);
+    expect(s.orders.find((o) => o.no === 105)!.photo).toBeUndefined();
+  });
+  it("survives a round-trip through normalizeState and drops a tampered photo", () => {
+    const s = reduce(printed(), { type: "photo", id: "order-aaa111", at: NOW, photo });
+    expect(normalizeState(JSON.parse(JSON.stringify(s)))!.orders[0]!.photo).toBe(photo);
+    const tampered = JSON.parse(JSON.stringify(s));
+    tampered.orders[0].photo = "javascript:alert(1)";
+    expect(normalizeState(tampered)!.orders[0]!.photo).toBeUndefined();
+  });
+  it("sample orders show photo proof on the dispatched loads", () => {
+    const o = initialState(NOW).orders;
+    expect(o.filter((x) => x.photo).map((x) => x.no)).toEqual([103, 102]);
+  });
+});
+
+describe("latestEvent", () => {
+  it("reports one concise latest timestamp per status", () => {
+    let s = reduce(initialState(NOW), approve());
+    expect(latestEvent(s.orders[0]!)).toEqual({ kind: "approved", at: NOW });
+    s = reduce(s, { type: "print", id: "order-aaa111", at: NOW + 5 });
+    expect(latestEvent(s.orders[0]!)).toEqual({ kind: "printed", at: NOW + 5 });
+    s = reduce(s, { type: "dispatch", id: "order-aaa111", at: NOW + 9 });
+    expect(latestEvent(s.orders[0]!)).toEqual({ kind: "dispatched", at: NOW + 9 });
   });
 });

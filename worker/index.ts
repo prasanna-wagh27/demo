@@ -7,9 +7,10 @@ interface Env {
 }
 
 const ROOM_RE = /^\/api\/room\/([A-Z0-9]{4,12})$/;
-const MAX_MESSAGE = 4096;
+// Actions are tiny (a photo adds <= 60 KB); the first device seeding a room sends its whole state, <= ~1 MB.
+const MAX_MESSAGE = 1024 * 1024;
 const IDLE_MS = 7 * 24 * 3600 * 1000;
-const ACTIONS = new Set(["approve", "print", "dispatch", "undo", "cancel", "reset"]);
+const ACTIONS = new Set(["approve", "vehicle", "photo", "print", "dispatch", "undo", "cancel", "reset"]);
 
 /** Accepts only well-formed actions; the server stamps its own clock so all devices agree on times. */
 function parseAction(raw: unknown): Action | null {
@@ -19,6 +20,11 @@ function parseAction(raw: unknown): Action | null {
   const at = Date.now();
   if (a.type === "reset") return { type: "reset", at };
   if (typeof a.id !== "string") return null;
+  // Vehicle and photo values are fully validated by the reducer; only the outer shape is checked here.
+  if (a.type === "vehicle") return typeof a.vehicle === "string" ? { type: "vehicle", id: a.id, at, vehicle: a.vehicle } : null;
+  if (a.type === "photo") {
+    return a.photo === null || typeof a.photo === "string" ? { type: "photo", id: a.id, at, photo: a.photo } : null;
+  }
   if (a.type !== "approve") return { type: a.type as "print" | "dispatch" | "undo" | "cancel", id: a.id, at };
   if (typeof a.party !== "string" || typeof a.vehicle !== "string" || !Array.isArray(a.items)) return null;
   // Items are fully validated by the reducer (sanitizeItems); only the outer shape is checked here.

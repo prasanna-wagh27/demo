@@ -3,32 +3,52 @@ import { useI18n } from "@/lib/i18n";
 import type { Summary } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-/** Daily gate-out totals: Approved / Pending at Godown / Dispatched. */
+/** One compact KPI tile: small label, big number. */
+export function Stat({
+  label,
+  value,
+  Icon,
+  tone,
+  chip,
+  testId,
+}: {
+  label: string;
+  value: number;
+  Icon: typeof ClockIcon;
+  tone: string;
+  chip: string;
+  testId?: string;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] md:px-4 md:py-3"
+    >
+      <div className="min-w-0">
+        <p className="line-clamp-2 text-[12.5px] leading-tight font-semibold text-muted-foreground md:text-sm">{label}</p>
+        <p className={cn("tnum mt-0.5 text-[26px] leading-none font-extrabold tracking-[-0.02em] md:text-3xl", tone)}>{value}</p>
+      </div>
+      <span className={cn("hidden size-9 shrink-0 place-items-center rounded-lg sm:grid", chip)}>
+        <Icon weight="duotone" className="size-5" />
+      </span>
+    </div>
+  );
+}
+
+export const STAT_TONES = {
+  neutral: { tone: "text-foreground", chip: "bg-muted text-body" },
+  waiting: { tone: "text-primary-strong", chip: "bg-primary-soft text-primary" },
+  done: { tone: "text-success-strong", chip: "bg-success-soft text-success" },
+} as const;
+
+/** Office KPIs: Today's Approved / Waiting at Godown / Dispatched. */
 export function SummaryStrip({ summary }: { summary: Summary }) {
   const { t } = useI18n();
-  const cells = [
-    { label: t("sum.approved"), value: summary.approved, Icon: ClipboardTextIcon, tone: "text-foreground", chip: "bg-muted text-body" },
-    { label: t("sum.pending"), value: summary.pending, Icon: ClockIcon, tone: "text-primary-strong", chip: "bg-primary-soft text-primary" },
-    { label: t("sum.dispatched"), value: summary.dispatched, Icon: CheckCircleIcon, tone: "text-success-strong", chip: "bg-success-soft text-success" },
-  ];
   return (
-    <section aria-label={t("sum.today")} className="grid grid-cols-3 gap-2 md:gap-4">
-      {cells.map(({ label, value, Icon, tone, chip }) => (
-        <div
-          key={label}
-          className="flex min-w-0 flex-col justify-between gap-1 rounded-2xl border border-border bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] md:p-5"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-[13px] leading-tight font-semibold text-body md:text-[15px]">{label}</span>
-            <span className={cn("hidden size-9 shrink-0 place-items-center rounded-xl md:grid", chip)}>
-              <Icon weight="duotone" className="size-5" />
-            </span>
-          </div>
-          <span className={cn("tnum text-3xl leading-none font-extrabold tracking-[-0.02em] md:text-4xl", tone)}>
-            {value}
-          </span>
-        </div>
-      ))}
+    <section aria-label={t("sum.today")} className="grid grid-cols-3 gap-2 md:gap-3">
+      <Stat label={t("sum.approved")} value={summary.approved} Icon={ClipboardTextIcon} {...STAT_TONES.neutral} testId="kpi-approved" />
+      <Stat label={t("sum.pending")} value={summary.pending} Icon={ClockIcon} {...STAT_TONES.waiting} testId="kpi-waiting" />
+      <Stat label={t("sum.dispatched")} value={summary.dispatched} Icon={CheckCircleIcon} {...STAT_TONES.done} testId="kpi-dispatched" />
     </section>
   );
 }

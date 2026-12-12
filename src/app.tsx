@@ -28,6 +28,12 @@ function Shell() {
 
   const orders = todaysOrders(state, now);
   const summary = summarize(orders);
+  const isOffice = role === "office";
+
+  // The Gate-Out Log is office-only: switching to Godown always returns to the queue.
+  useEffect(() => {
+    if (role === "godown") setView("orders");
+  }, [role]);
 
   useEffect(() => {
     document.title = `${t(`role.${role}`)} · ${STORE[lang]}`;
@@ -38,24 +44,24 @@ function Shell() {
       <Header role={role} onRole={setRole} onConnect={() => setConnect(true)} />
       <main className="no-print mx-auto w-full max-w-[1240px] flex-1 px-4 pt-4 pb-10 md:px-8 md:pt-6">
         <div className="flex flex-col gap-4 md:gap-5">
-          <SummaryStrip summary={summary} />
-          <Tabs
-            value={view}
-            onChange={setView}
-            items={[
-              { id: "orders", label: t("tab.orders"), count: orders.filter((o) => o.status !== "dispatched" && o.status !== "cancelled").length },
-              { id: "log", label: t("tab.log"), count: summary.dispatched },
-            ]}
-          />
-          <div className="pt-1">
-            {view === "log" ? (
-              <GateLog orders={orders} />
-            ) : role === "office" ? (
-              <OfficeOrders orders={orders} />
-            ) : (
-              <GodownQueue orders={orders} />
-            )}
-          </div>
+          {isOffice ? (
+            <>
+              <SummaryStrip summary={summary} />
+              <Tabs
+                value={view}
+                onChange={setView}
+                items={[
+                  { id: "orders", label: t("tab.orders"), count: orders.filter((o) => o.status !== "dispatched" && o.status !== "cancelled").length },
+                  // Same rows the log shows: loads that actually left the gate.
+                  { id: "log", label: t("tab.log"), count: orders.filter((o) => o.status === "dispatched").length },
+                ]}
+              />
+              <div className="pt-1">{view === "log" ? <GateLog orders={orders} /> : <OfficeOrders orders={orders} />}</div>
+            </>
+          ) : (
+            // Godown workers always land on the live queue: no tabs, no log.
+            <GodownQueue orders={orders} />
+          )}
         </div>
       </main>
       <footer className="no-print border-t border-border bg-card px-4 py-4 pb-[calc(16px+env(safe-area-inset-bottom))]">

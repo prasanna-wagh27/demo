@@ -15,7 +15,7 @@ import { Modal } from "./ui/modal";
  * `window.print()` actually outputs (everything else is hidden by the print CSS).
  */
 export function SlipModal({ orderId, onClose }: { orderId: string; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const state = useDemoState();
   const order = state.orders.find((o) => o.id === orderId);
@@ -52,13 +52,26 @@ export function SlipModal({ orderId, onClose }: { orderId: string; onClose: () =
         title={t("slip.modalTitle")}
         description={t("slip.hint")}
         closeLabel={t("slip.close")}
-        className="md:w-[min(92vw,26rem)]"
+        className="max-w-[26rem]"
+        footer={
+          order && printable ? (
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button variant="outline" size="xl" className="sm:flex-1" onClick={onClose}>
+                {t("slip.close")}
+              </Button>
+              <Button size="xl" className="sm:flex-[1.6]" onClick={printNow} disabled={done} data-testid="print-now">
+                <PrinterIcon weight="fill" className="size-5" />
+                {t("slip.printNow")}
+              </Button>
+            </div>
+          ) : undefined
+        }
       >
         {order && printable ? (
           <div className="flex flex-col gap-4">
             <div className="grid place-items-center overflow-x-auto rounded-2xl bg-muted p-3 sm:p-4">
               <div className="shadow-[0_2px_12px_rgba(0,0,0,0.18)]">
-                <Slip order={order} store={STORE} printedAt={opened.current.at} copyNo={opened.current.copy} />
+                <Slip order={order} store={STORE} lang={lang} printedAt={opened.current.at} copyNo={opened.current.copy} />
               </div>
             </div>
             {done && (
@@ -70,15 +83,6 @@ export function SlipModal({ orderId, onClose }: { orderId: string; onClose: () =
                 {t("slip.done")}
               </p>
             )}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <Button variant="outline" size="xl" className="sm:flex-1" onClick={onClose}>
-                {t("slip.close")}
-              </Button>
-              <Button size="xl" className="sm:flex-[1.6]" onClick={printNow} disabled={done}>
-                <PrinterIcon weight="fill" className="size-5" />
-                {t("slip.printNow")}
-              </Button>
-            </div>
           </div>
         ) : (
           <p className="flex items-center gap-2 rounded-xl bg-warning-soft p-4 font-semibold text-warning-strong">
@@ -90,7 +94,7 @@ export function SlipModal({ orderId, onClose }: { orderId: string; onClose: () =
       {order &&
         createPortal(
           <div className="print-sheet" aria-hidden="true">
-            <Slip order={order} store={STORE} printedAt={opened.current.at} copyNo={opened.current.copy} />
+            <Slip order={order} store={STORE} lang={lang} printedAt={opened.current.at} copyNo={opened.current.copy} />
           </div>,
           document.body,
         )}

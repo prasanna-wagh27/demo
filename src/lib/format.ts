@@ -10,3 +10,6 @@ export function fmtTime(ts: number | undefined): string {
 }
 
 export const slipNo = (no: number) => `GD-${no}`;
+
+/** "MH-13-AB-4521" -> same, "" -> "–" for orders still waiting for a truck number. */
+export const fmtVehicle = (v: string) => v || "–";
