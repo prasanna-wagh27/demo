@@ -1,0 +1,55 @@
+import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
+
+interface ToastItem {
+  id: number;
+  message: string;
+  action?: { label: string; run: () => void };
+}
+
+const Ctx = createContext<(message: string, action?: ToastItem["action"]) => void>(() => {});
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<ToastItem[]>([]);
+  const next = useRef(1);
+  const dismiss = useCallback((id: number) => setItems((l) => l.filter((x) => x.id !== id)), []);
+  const push = useCallback(
+    (message: string, action?: ToastItem["action"]) => {
+      const id = next.current++;
+      setItems((l) => [...l.slice(-2), { id, message, action }]);
+      setTimeout(() => dismiss(id), action ? 6000 : 3500);
+    },
+    [dismiss],
+  );
+  return (
+    <Ctx.Provider value={push}>
+      {children}
+      <div
+        aria-live="polite"
+        className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 px-4 pb-[calc(16px+env(safe-area-inset-bottom))]"
+      >
+        {items.map((it) => (
+          <div
+            key={it.id}
+            className="animate-toast-in pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-ink py-3 pr-3 pl-4 text-[15px] font-medium text-white shadow-lg"
+          >
+            <span className="min-w-0 flex-1">{it.message}</span>
+            {it.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  it.action?.run();
+                  dismiss(it.id);
+                }}
+                className="h-10 shrink-0 rounded-xl bg-white/15 px-3.5 text-sm font-bold text-white hover:bg-white/25"
+              >
+                {it.action.label}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </Ctx.Provider>
+  );
+}
+
+export const useToast = () => useContext(Ctx);

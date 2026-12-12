@@ -1,0 +1,284 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Hanken Grotesk Variable", "Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace,
+    "Noto Sans Devanagari";
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-strong: var(--primary-strong);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-strong: var(--success-strong);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-strong: var(--danger-strong);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-strong: var(--info-strong);
+  --color-ink: var(--ink);
+  --color-surface: var(--surface);
+  --color-body: var(--body);
+}
+
+:root {
+  /* CrusherDesk tokens: white surfaces, near-black type, one bright orange (Radix orange scale). */
+  --background: #ffffff;
+  --foreground: #161616;
+  --body: #474747;
+  --card: #ffffff;
+  --surface: #f7f7f7;
+  --secondary: #f5f5f5;
+  --muted: #f5f5f5;
+  --muted-foreground: #6f6f6f;
+  --border: #ebebeb;
+  --input: #dcdcdc;
+  --ring: #f76b15;
+  --ink: #161616;
+
+  --primary: #f76b15;
+  --primary-hover: #ef5f00;
+  --primary-strong: #cc4e00;
+  --primary-foreground: #ffffff;
+  --primary-soft: #fff4e8;
+
+  --destructive: #e5484d;
+  --danger-soft: #fff0f0;
+  --danger-strong: #ce2c31;
+
+  --success: #30a46c;
+  --success-soft: #edfaf3;
+  --success-strong: #218358;
+
+  --warning: #f5b500;
+  --warning-soft: #fff9e6;
+  --warning-strong: #8a5a00;
+
+  --info: #0090ff;
+  --info-soft: #edf6ff;
+  --info-strong: #0d74ce;
+
+  color-scheme: light;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-surface text-foreground antialiased;
+    overscroll-behavior-y: none;
+  }
+  button,
+  [role="button"],
+  select {
+    cursor: pointer;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Devanagari needs more line height than Latin so matras above the line are not clipped. */
+:lang(mr) :is(.leading-none, .leading-tight, .leading-snug) {
+  line-height: 1.45;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.animate-pulse-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+
+/* New / just-changed order: orange ring that fades out. */
+@keyframes flash-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(247, 107, 21, 0.55);
+    background-color: #fff4e8;
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(247, 107, 21, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(247, 107, 21, 0);
+    background-color: #ffffff;
+  }
+}
+.animate-flash {
+  animation: flash-ring 1.4s ease-out 3;
+}
+@keyframes flash-green {
+  0% {
+    background-color: #edfaf3;
+  }
+  100% {
+    background-color: #ffffff;
+  }
+}
+.animate-flash-green {
+  animation: flash-green 2.4s ease-out 1;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.animate-fade-in {
+  animation: fade-in 0.15s ease-out;
+}
+.animate-sheet-up {
+  animation: sheet-up 0.2s ease-out;
+}
+.animate-pop-in {
+  animation: pop-in 0.18s ease-out;
+}
+.animate-toast-in {
+  animation: toast-in 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- 80mm thermal dispatch slip ---------------------------------------- */
+.slip-paper {
+  width: 80mm;
+  max-width: 100%;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.45;
+  padding: 4mm 4mm 5mm;
+}
+.slip-paper hr {
+  border: 0;
+  border-top: 1px dashed #000;
+  margin: 2.2mm 0;
+}
+.slip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3mm;
+}
+.slip-row > span:last-child {
+  text-align: right;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.slip-approved-box {
+  border: 1.5px solid #1a7a4a;
+  background: #eaf7f0;
+  color: #12633a;
+  text-align: center;
+  font-weight: 700;
+  padding: 2mm 1.5mm;
+  margin: 2.5mm 0;
+}
+
+/* Print: only the slip, 80mm wide, no app chrome. */
+.print-sheet {
+  display: none;
+}
+@page {
+  size: 80mm auto;
+  margin: 0;
+}
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body > *:not(.print-sheet) {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block !important;
+    width: 80mm;
+  }
+  .print-sheet .slip-paper {
+    width: 80mm;
+    padding: 3mm 3mm 6mm;
+    font-size: 11.5px;
+  }
+  .print-sheet .slip-approved-box {
+    border: 2px solid #000;
+    background: #fff;
+    color: #000;
+  }
+}
