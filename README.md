@@ -5,9 +5,9 @@ Interactive pre-sales demo for a building-material store: **only orders approved
 Bilingual (Marathi + English), mobile and desktop responsive, styled with the CrusherDesk design system (orange accent, Hanken Grotesk + Noto Sans Devanagari).
 
 ## Views
-1. **Office** – new-order form (party, vehicle, material, qty) + live dispatch status.
+1. **Office** – new-order form (party, vehicle, and a dynamic list of material lines: material + quantity + auto-matched unit; add/remove rows, min 1) + live dispatch status.
 2. **Godown** – mobile-first queue for kamgars: new-order alert + beep, big **Print Slip** and **Material Out** buttons. Material Out unlocks only after the slip is printed.
-3. **Dispatch slip** – 80mm thermal slip (`@media print`), always bilingual, reprints are marked DUPLICATE.
+3. **Dispatch slip** – 80mm thermal slip (`@media print`), single column, always bilingual. One slip no. + vehicle with every approved item numbered underneath; reprints are marked DUPLICATE.
 4. **Daily Gate-Out Log** – totals + per-load timeline proving no unapproved load left.
 
 ## How sync works

@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { loadDevanagari } from "./fonts";
 import type { Role } from "./hooks";
-import { type MaterialKey, type Unit, unitOf } from "./store";
+import type { MaterialKey, Unit } from "./store";
 import { DICTIONARIES, type Key, type Lang } from "./translations";
 
 const KEY = "gdd:lang";
@@ -18,10 +19,11 @@ function load(): Saved {
   }
 }
 
-const UNIT_KEYS: Record<Unit, [Key, Key]> = {
+export const UNIT_KEYS: Record<Unit, [Key, Key]> = {
   bag: ["unit.bag", "unit.bags"],
   brass: ["unit.brass", "unit.brass"],
   ton: ["unit.ton", "unit.ton"],
+  kg: ["unit.kg", "unit.kg"],
   piece: ["unit.piece", "unit.pieces"],
 };
 
@@ -30,7 +32,7 @@ interface I18n {
   setLang: (l: Lang) => void;
   t: (key: Key, vars?: Record<string, string | number>) => string;
   material: (m: MaterialKey) => string;
-  unit: (m: MaterialKey, qty: number) => string;
+  unit: (u: Unit, qty: number) => string;
 }
 
 const Ctx = createContext<I18n | null>(null);
@@ -41,6 +43,7 @@ export function I18nProvider({ role, children }: { role: Role; children: ReactNo
 
   useEffect(() => {
     document.documentElement.lang = lang === "mr" ? "mr" : "en-IN";
+    if (lang === "mr") void loadDevanagari();
   }, [lang]);
 
   const setLang = useCallback(
@@ -70,7 +73,7 @@ export function I18nProvider({ role, children }: { role: Role; children: ReactNo
       setLang,
       t,
       material: (m) => t(`mat.${m}`),
-      unit: (m, qty) => t(UNIT_KEYS[unitOf(m)][qty === 1 ? 0 : 1]),
+      unit: (u, qty) => t(UNIT_KEYS[u][qty === 1 ? 0 : 1]),
     };
   }, [lang, setLang]);
 

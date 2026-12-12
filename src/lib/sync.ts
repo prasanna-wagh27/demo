@@ -1,4 +1,4 @@
-import { type Action, type DemoState, initialState, isDemoState, reduce } from "./store";
+import { type Action, type DemoState, initialState, normalizeState, reduce } from "./store";
 
 /**
  * Live sync, zero backend by default:
@@ -13,7 +13,8 @@ export interface SyncStatus {
   conn: Conn;
 }
 
-const LOCAL_KEY = "gdd:v1";
+// v2: orders carry several line items. v1 data is ignored so everyone starts from the new sample orders.
+const LOCAL_KEY = "gdd:v2";
 const ROOM_PREF = "gdd:room";
 const ROOM_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_RE = /^[A-Z0-9]{4,12}$/;
@@ -33,8 +34,7 @@ function read(key: string): DemoState | null {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    return isDemoState(parsed) ? parsed : null;
+    return normalizeState(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -227,10 +227,12 @@ class SyncClient {
       if (msg.type === "hello") {
         this.retry = 0;
         this.setStatus({ conn: "online" });
-        if (isDemoState(msg.state)) this.setState(msg.state);
+        const server = normalizeState(msg.state);
+        if (server) this.setState(server);
         else ws.send(JSON.stringify({ type: "init", state: this.state }));
-      } else if (msg.type === "state" && isDemoState(msg.state)) {
-        this.setState(msg.state);
+      } else if (msg.type === "state") {
+        const server = normalizeState(msg.state);
+        if (server) this.setState(server);
       }
     };
     ws.onopen = () => {

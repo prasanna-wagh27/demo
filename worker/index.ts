@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { ASSETS } from "./assets.generated";
-import { type Action, type DemoState, MATERIALS, initialState, isDemoState, reduce } from "../src/lib/store";
+import { type Action, type DemoState, MATERIALS, type ItemInput, initialState, normalizeState, reduce } from "../src/lib/store";
 
 interface Env {
   ROOM: DurableObjectNamespace<Room>;
@@ -20,17 +20,10 @@ function parseAction(raw: unknown): Action | null {
   if (a.type === "reset") return { type: "reset", at };
   if (typeof a.id !== "string") return null;
   if (a.type !== "approve") return { type: a.type as "print" | "dispatch" | "undo" | "cancel", id: a.id, at };
-  if (typeof a.party !== "string" || typeof a.vehicle !== "string" || typeof a.qty !== "number") return null;
-  if (typeof a.material !== "string" || !(a.material in MATERIALS)) return null;
-  return {
-    type: "approve",
-    id: a.id,
-    at,
-    party: a.party,
-    vehicle: a.vehicle,
-    qty: a.qty,
-    material: a.material as keyof typeof MATERIALS,
-  };
+  if (typeof a.party !== "string" || typeof a.vehicle !== "string" || !Array.isArray(a.items)) return null;
+  // Items are fully validated by the reducer (sanitizeItems); only the outer shape is checked here.
+  if (a.items.length > 8 || a.items.some((i) => !i || typeof i !== "object" || !((i as ItemInput).material in MATERIALS))) return null;
+  return { type: "approve", id: a.id, at, party: a.party, vehicle: a.vehicle, items: a.items as ItemInput[] };
 }
 
 /** One Durable Object per room code: holds the authoritative state and fans out every change. */
@@ -45,7 +38,7 @@ export class Room extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    const state = (await this.ctx.storage.get<DemoState>("state")) ?? null;
+    const state = normalizeState(await this.ctx.storage.get("state"));
     server.send(JSON.stringify({ type: "hello", state }));
     await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
     return new Response(null, { status: 101, webSocket: client });
@@ -59,11 +52,11 @@ export class Room extends DurableObject<Env> {
     } catch {
       return;
     }
-    const current = await this.ctx.storage.get<DemoState>("state");
+    const current = normalizeState(await this.ctx.storage.get("state")) ?? undefined;
     let next: DemoState | undefined;
     if (msg.type === "init") {
       // First device to open a new room seeds it with its own state.
-      if (!current) next = isDemoState(msg.state) ? msg.state : initialState(Date.now());
+      if (!current) next = normalizeState(msg.state) ?? initialState(Date.now());
     } else if (msg.type === "action") {
       const action = parseAction(msg.action);
       if (action) next = reduce(current ?? initialState(Date.now()), action);
@@ -108,7 +101,7 @@ function serveAsset(path: string): Response {
     decoded.set(path, body);
   }
   const hashed = path.startsWith("/assets/");
-  return new Response(body, {
+  return new Response(body.slice(), {
     headers: {
       "content-type": asset.type,
       "cache-control": hashed ? "public, max-age=31536000, immutable" : "no-cache",
@@ -128,6 +121,10 @@ export default {
     if (pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
     // Static site; unknown paths fall back to the single-page app.
-    return serveAsset(ASSETS[pathname] ? pathname : "/index.html");
+    if (ASSETS[pathname]) return serveAsset(pathname);
+    // A missing file (font, script, image) must be a real 404. Returning index.html for it makes
+    // browsers try to decode HTML as a font, which shows up as boxes instead of text.
+    if (/\.[a-z0-9]{2,5}$/i.test(pathname)) return new Response("Not found", { status: 404 });
+    return serveAsset("/index.html");
   },
 } satisfies ExportedHandler<Env>;

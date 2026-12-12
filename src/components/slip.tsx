@@ -1,18 +1,15 @@
 import { fmtQty, fmtTime, slipNo } from "@/lib/format";
-import { MATERIALS, type MaterialKey, type Order } from "@/lib/store";
+import { UNIT_KEYS } from "@/lib/i18n";
+import type { Item, Order } from "@/lib/store";
 import { DICTIONARIES } from "@/lib/translations";
 
-const UNIT_KEY = { bag: "unit.bag", brass: "unit.brass", ton: "unit.ton", piece: "unit.piece" } as const;
-const UNIT_KEY_PLURAL = { bag: "unit.bags", brass: "unit.brass", ton: "unit.ton", piece: "unit.pieces" } as const;
-
-function both(m: MaterialKey, qty: number) {
-  const u = MATERIALS[m].unit;
-  const k = qty === 1 ? UNIT_KEY[u] : UNIT_KEY_PLURAL[u];
+function line(it: Item) {
+  const k = UNIT_KEYS[it.unit][it.qty === 1 ? 0 : 1];
   return {
-    mrName: DICTIONARIES.mr[`mat.${m}`],
-    enName: DICTIONARIES.en[`mat.${m}`],
-    mrQty: `${fmtQty(qty)} ${DICTIONARIES.mr[k]}`,
-    enQty: `${fmtQty(qty)} ${DICTIONARIES.en[k]}`,
+    mrName: DICTIONARIES.mr[`mat.${it.material}`],
+    enName: DICTIONARIES.en[`mat.${it.material}`],
+    mrQty: `${fmtQty(it.qty)} ${DICTIONARIES.mr[k]}`,
+    enQty: `${fmtQty(it.qty)} ${DICTIONARIES.en[k]}`,
   };
 }
 
@@ -31,7 +28,7 @@ export function Slip({
   printedAt: number;
   copyNo: number;
 }) {
-  const m = both(order.material, order.qty);
+  const multi = order.items.length > 1;
   return (
     <div className="slip-paper" data-testid="slip">
       <p lang="mr" style={{ textAlign: "center", fontWeight: 700, fontSize: "1.1em", wordBreak: "break-word" }}>
@@ -68,16 +65,38 @@ export function Slip({
         <span>{order.vehicle}</span>
       </div>
       <hr />
-      <div className="slip-row" style={{ fontSize: "1.2em" }}>
-        <span lang="mr" style={{ fontWeight: 700 }}>
-          {m.mrName}
-        </span>
-        <span lang="mr">{m.mrQty}</span>
-      </div>
-      <div className="slip-row">
-        <span>{m.enName}</span>
-        <span>{m.enQty}</span>
-      </div>
+      {/* Single column: one stacked block per approved line, same slip and vehicle for all. */}
+      {order.items.map((it, i) => {
+        const m = line(it);
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static list
+          <div key={i} data-testid="slip-item" style={{ marginTop: i ? "2mm" : 0, paddingTop: i ? "2mm" : 0, borderTop: i ? "1px dotted #000" : 0 }}>
+            <div className="slip-row" style={{ fontSize: "1.15em" }}>
+              <span lang="mr" style={{ fontWeight: 700 }}>
+                {multi ? `${i + 1}. ` : ""}
+                {m.mrName}
+              </span>
+              <span lang="mr">{m.mrQty}</span>
+            </div>
+            <div className="slip-row">
+              <span>
+                {multi ? "\u00a0\u00a0\u00a0" : ""}
+                {m.enName}
+              </span>
+              <span>{m.enQty}</span>
+            </div>
+          </div>
+        );
+      })}
+      {multi && (
+        <>
+          <hr />
+          <div className="slip-row">
+            <span lang="mr">एकूण माल / Items:</span>
+            <span>{order.items.length}</span>
+          </div>
+        </>
+      )}
       <hr />
       <div className="slip-approved-box">
         <div lang="mr">फक्त मंजूर मालच बाहेर सोडावा</div>

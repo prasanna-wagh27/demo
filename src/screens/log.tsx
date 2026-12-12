@@ -1,13 +1,14 @@
 import { SealCheckIcon } from "@phosphor-icons/react";
 import { StatusBadge, VehiclePlate } from "@/components/status";
 import { Card } from "@/components/ui/card";
-import { fmtQty, fmtTime, slipNo } from "@/lib/format";
+import { ItemLines } from "@/components/item-lines";
+import { fmtTime, slipNo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Order } from "@/lib/store";
 
 /** Daily Gate-Out Log: proves every load that left the gate matches an office approval. */
 export function GateLog({ orders }: { orders: Order[] }) {
-  const { t, material, unit } = useI18n();
+  const { t } = useI18n();
   const out = orders.filter((o) => o.status === "dispatched").length;
   return (
     <div className="flex flex-col gap-4">
@@ -33,7 +34,7 @@ export function GateLog({ orders }: { orders: Order[] }) {
               <table className="w-full text-left text-[15px]">
                 <thead className="bg-surface text-sm font-semibold text-muted-foreground">
                   <tr>
-                    {(["slip", "party", "vehicle", "material", "qty", "approved", "printed", "out", "status"] as const).map((c) => (
+                    {(["slip", "party", "vehicle", "items", "approved", "printed", "out", "status"] as const).map((c) => (
                       <th key={c} className="px-4 py-3 font-semibold whitespace-nowrap">
                         {t(`log.${c}`)}
                       </th>
@@ -48,9 +49,8 @@ export function GateLog({ orders }: { orders: Order[] }) {
                       <td className="px-4 py-3.5">
                         <VehiclePlate className="text-sm whitespace-nowrap">{o.vehicle}</VehiclePlate>
                       </td>
-                      <td className="px-4 py-3.5">{material(o.material)}</td>
-                      <td className="tnum px-4 py-3.5 font-bold whitespace-nowrap">
-                        {fmtQty(o.qty)} {unit(o.material, o.qty)}
+                      <td className="min-w-64 px-4 py-2.5">
+                        <ItemLines items={o.items} size="sm" />
                       </td>
                       <td className="tnum px-4 py-3.5 whitespace-nowrap">{fmtTime(o.approvedAt)}</td>
                       <td className="tnum px-4 py-3.5 whitespace-nowrap">{fmtTime(o.printedAt)}</td>
@@ -78,9 +78,7 @@ export function GateLog({ orders }: { orders: Order[] }) {
                   </div>
                   <StatusBadge status={o.status} />
                 </div>
-                <p className="mt-1.5 text-lg font-extrabold">
-                  {fmtQty(o.qty)} {unit(o.material, o.qty)} <span className="font-semibold text-body">{material(o.material)}</span>
-                </p>
+                <ItemLines items={o.items} className="mt-1.5" />
                 <div className="mt-2">
                   <VehiclePlate className="text-sm">{o.vehicle}</VehiclePlate>
                 </div>

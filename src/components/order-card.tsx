@@ -1,12 +1,13 @@
 import { XCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { fmtQty, fmtTime, slipNo } from "@/lib/format";
+import { fmtTime, slipNo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Order } from "@/lib/store";
 import { sync } from "@/lib/sync";
 import { useToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { ConfirmModal } from "./confirm";
+import { ItemLines } from "./item-lines";
 import { STATUS_STYLE, StatusBadge, VehiclePlate } from "./status";
 import { Button } from "./ui/button";
 
@@ -14,7 +15,7 @@ const FRESH_MS = 6000;
 
 /** Office-side card in the Live Dispatch Status list. Flashes when its status just changed. */
 export function OfficeOrderCard({ order }: { order: Order }) {
-  const { t, material, unit } = useI18n();
+  const { t } = useI18n();
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
   const fresh = Date.now() - order.updatedAt < FRESH_MS;
@@ -41,12 +42,7 @@ export function OfficeOrderCard({ order }: { order: Order }) {
         </div>
         <StatusBadge status={order.status} />
       </div>
-      <p className={cn("mt-2 flex flex-wrap items-baseline gap-x-2", order.status === "cancelled" && "line-through")}>
-        <span className="tnum text-2xl leading-tight font-extrabold tracking-[-0.02em]">
-          {fmtQty(order.qty)} {unit(order.material, order.qty)}
-        </span>
-        <span className="text-lg leading-tight font-semibold text-body">{material(order.material)}</span>
-      </p>
+      <ItemLines items={order.items} muted={order.status === "cancelled"} className="mt-2" />
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <VehiclePlate>{order.vehicle}</VehiclePlate>
         <dl className="tnum flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-muted-foreground">

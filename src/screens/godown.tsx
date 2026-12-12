@@ -11,7 +11,8 @@ import { SlipModal } from "@/components/slip-modal";
 import { STATUS_STYLE, StatusBadge, VehiclePlate } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { fmtQty, fmtTime, slipNo } from "@/lib/format";
+import { ItemLines, ItemSummary } from "@/components/item-lines";
+import { fmtTime, slipNo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Order } from "@/lib/store";
 import { beep, useAudioReady, vibrate } from "@/lib/sound";
@@ -22,7 +23,7 @@ import { cn } from "@/lib/utils";
 const NEW_FLASH_MS = 8000;
 
 function QueueCard({ order, onPrint }: { order: Order; onPrint: (id: string) => void }) {
-  const { t, material, unit } = useI18n();
+  const { t } = useI18n();
   const toast = useToast();
   const printed = order.status === "printed";
   const isNew = order.status === "pending" && order.printCount === 0;
@@ -70,12 +71,12 @@ function QueueCard({ order, onPrint }: { order: Order; onPrint: (id: string) => 
         <VehiclePlate className="text-lg">{order.vehicle}</VehiclePlate>
       </div>
 
-      <div className="mt-4 rounded-xl bg-surface p-3.5">
-        <p className="text-sm font-semibold text-muted-foreground">{t("g.loadExact")}</p>
-        <p className="mt-0.5 text-xl leading-tight font-bold">{material(order.material)}</p>
-        <p className="tnum text-[40px] leading-tight font-black tracking-[-0.02em] text-ink">
-          {fmtQty(order.qty)} <span className="text-3xl font-extrabold">{unit(order.material, order.qty)}</span>
+      <div className="mt-4 rounded-xl bg-surface px-3.5 pt-3 pb-1">
+        <p className="text-sm font-semibold text-muted-foreground">
+          {t("g.loadExact")}
+          {order.items.length > 1 && <span className="tnum"> · {t("o.items", { n: order.items.length })}</span>}
         </p>
+        <ItemLines items={order.items} size="xl" />
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -106,7 +107,7 @@ function QueueCard({ order, onPrint }: { order: Order; onPrint: (id: string) => 
 }
 
 export function GodownQueue({ orders }: { orders: Order[] }) {
-  const { t, material, unit } = useI18n();
+  const { t } = useI18n();
   const [printing, setPrinting] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(true);
   const audioReady = useAudioReady();
@@ -193,7 +194,7 @@ export function GodownQueue({ orders }: { orders: Order[] }) {
                 <span className="min-w-0 flex-1 truncate">
                   <span className="tnum font-bold">#{o.no}</span> · {o.party}
                   <span className="block truncate text-sm text-muted-foreground">
-                    {fmtQty(o.qty)} {unit(o.material, o.qty)} {material(o.material)}
+                    <ItemSummary items={o.items} />
                   </span>
                 </span>
                 <span className="tnum shrink-0 text-sm font-semibold text-success-strong">{fmtTime(o.dispatchedAt)}</span>
